@@ -24,6 +24,7 @@ exclude:
   - README.md
   - _posts/_PLANTILLA.md.txt
   - writeups
+  - tools
 
 defaults:
   - scope:

@@ -31,10 +31,8 @@ description: "Offensive security research on cloud and AI, written up with the d
   {% assign latest = site.posts.first %}
   {% if latest %}
   <a class="featured" href="{{ latest.url | relative_url }}">
-    <div class="featured__art" aria-hidden="true">
-      <span class="featured__label">Latest · Attack + detection</span>
-      {% include cloud.svg %}
-      <span class="featured__topics">{{ latest.stack | split: " · " | slice: 0, 4 | join: " · " }}</span>
+    <div class="featured__art">
+      <img src="{{ '/assets/img/covers/' | append: latest.slug | append: '.png' | relative_url }}" alt="" width="1600" height="1000">
     </div>
     <div class="featured__body">
       <p class="eyebrow">{{ latest.date | date: "%b %-d, %Y" }}{% if latest.lang == 'es' %} · Spanish{% endif %}</p>
