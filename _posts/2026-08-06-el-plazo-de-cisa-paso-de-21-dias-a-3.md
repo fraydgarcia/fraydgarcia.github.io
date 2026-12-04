@@ -1,69 +1,70 @@
 ---
 layout: research
-title: "El plazo de CISA pasó de 21 días a 3"
+title: "CISA's deadline went from 21 days to 3"
 date: 2026-08-06
+lang: en
 author: "Fray García"
 image: "/assets/img/og/kev-plazos.png"
-lead: "Durante tres años, casi todo lo que entraba en el catálogo KEV venía con 21 días para parchear. En 2026 ese número se ha desplomado a 3. El catálogo entero — 1.660 entradas — lo enseña mes a mes."
-description: "Análisis del catálogo Known Exploited Vulnerabilities de CISA completo: cómo el plazo de remediación pasó de un estándar estable de 21 días a una mediana de 3 en 2026, qué cambió con BOD 26-04 y qué implica para un equipo pequeño."
+lead: "For three years, almost everything added to the KEV catalogue came with 21 days to patch. In 2026 that number has collapsed to 3. The entire catalogue — 1,660 entries — shows it month by month."
+description: "Analysis of CISA's full Known Exploited Vulnerabilities catalogue: how the remediation deadline went from a stable 21-day standard to a median of 3 in 2026, what changed with BOD 26-04 and what it means for a small team."
 stack: "CISA KEV · BOD 26-04 · SSVC · Python · curl"
 toc:
-  - title: "Introducción"
+  - title: "Introduction"
     id: introduccion
-  - title: "El dato"
+  - title: "The data"
     id: el-dato
     children:
-      - title: "Cómo sacarlo tú mismo"
+      - title: "How to pull it yourself"
         id: reproducir
-  - title: "La serie: tres años clavados en 21"
+  - title: "The series: three years stuck at 21"
     id: serie
-  - title: "Qué cambió: BOD 26-04"
+  - title: "What changed: BOD 26-04"
     id: bod
-  - title: "Por qué tres días y no veintiuno"
+  - title: "Why three days and not twenty-one"
     id: por-que
-  - title: "Qué significa si no eres una agencia federal"
+  - title: "What it means if you're not a federal agency"
     id: que-significa
-  - title: "Qué se puede hacer con un equipo pequeño"
+  - title: "What a small team can do"
     id: que-hacer
-  - title: "Conclusiones"
+  - title: "Conclusions"
     id: conclusiones
-  - title: "Limitaciones"
+  - title: "Limitations"
     id: limitaciones
-  - title: "Referencias"
+  - title: "References"
     id: referencias
 ---
 
-## Introducción {#introduccion}
+## Introduction {#introduccion}
 
-Escribiendo [el análisis de CVE-2026-56164]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}) me llamó la atención un detalle que dejé apuntado sin desarrollar: CISA metió esa vulnerabilidad en su catálogo de fallos explotados el 14 de julio y puso como fecha límite el 17. **Tres días.**
+While writing [the analysis of CVE-2026-56164]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}) a detail caught my eye that I noted down without developing: CISA added that vulnerability to its catalogue of exploited flaws on 14 July and set the deadline for the 17th. **Three days.**
 
-Me sonaba raro, porque el número que tenía en la cabeza para el catálogo KEV era 21 días. Así que en lugar de fiarme de mi memoria, me descargué el catálogo entero y lo conté.
+It struck me as odd, because the number I had in my head for the KEV catalogue was 21 days. So instead of trusting my memory, I downloaded the whole catalogue and counted.
 
-El resultado es que mi memoria estaba bien y el catálogo ha cambiado. **El plazo de 21 días fue el estándar de facto durante tres años y en 2026 se ha roto.** Desde junio, la mediana es de tres días.
+The result is that my memory was right and the catalogue has changed. **The 21-day deadline was the de facto standard for three years and in 2026 it has broken.** Since June, the median is three days.
 
-Este artículo es ese recuento: qué dice el catálogo completo, qué cambió para que cambiara el plazo y qué consecuencias tiene para quien administra sistemas sin un equipo detrás.
+This article is that count: what the full catalogue says, what changed for the deadline to change and what the consequences are for anyone running systems without a team behind them.
 
-## El dato {#el-dato}
+## The data {#el-dato}
 
-El catálogo **Known Exploited Vulnerabilities** de CISA es la lista pública de vulnerabilidades con explotación confirmada en el mundo real. Cada entrada trae, entre otros campos, `dateAdded` y `dueDate`: cuándo entró y para cuándo hay que haberla remediado. La diferencia entre ambas es el plazo.
+CISA's **Known Exploited Vulnerabilities** catalogue is the public list of vulnerabilities with confirmed real-world exploitation. Each entry carries, among other fields, `dateAdded` and `dueDate`: when it was added and by when it must have been remediated. The difference between the two is the deadline.
 
-Sobre la versión **2026.08.04** del catálogo — **1.660 entradas**, desde el 3 de noviembre de 2021 —, la mediana del plazo por año:
+On version **2026.08.04** of the catalogue — **1,660 entries**, going back to 3 November 2021 — the median deadline by year:
 
-| Año | Entradas | Mediana | Plazo más frecuente |
+| Year | Entries | Median | Most frequent deadline |
 |---|---|---|---|
-| 2021 | 311 | 181 días | 181 días (61 %) |
-| 2022 | 555 | 21 días | 21 días (73 %) |
-| 2023 | 187 | 21 días | 21 días (**95 %**) |
-| 2024 | 186 | 21 días | 21 días (**94 %**) |
-| 2025 | 245 | 21 días | 21 días (**92 %**) |
-| 2026 | 176 | 14 días | **3 días** (39 %) |
+| 2021 | 311 | 181 days | 181 days (61 %) |
+| 2022 | 555 | 21 days | 21 days (73 %) |
+| 2023 | 187 | 21 days | 21 days (**95 %**) |
+| 2024 | 186 | 21 days | 21 days (**94 %**) |
+| 2025 | 245 | 21 days | 21 days (**92 %**) |
+| 2026 | 176 | 14 days | **3 days** (39 %) |
 
-Los 181 días de 2021 son el arranque del catálogo: a las vulnerabilidades antiguas que entraron el primer día se les dio medio año. A partir de 2022 el sistema se estabiliza en 21 días y ahí se queda. Entre 2023 y 2025, **más de nueve de cada diez entradas traen exactamente 21 días**.
+The 181 days in 2021 are the catalogue's launch: the older vulnerabilities added on day one were given six months. From 2022 the system settles at 21 days and stays there. Between 2023 and 2025, **more than nine in ten entries come with exactly 21 days**.
 
-Y en 2026 se rompe. Mes a mes:
+And in 2026 it breaks. Month by month:
 
 <figure>
-<svg viewBox="0 0 900 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gráfico: la mediana del plazo de remediación del catálogo KEV se mantiene en 21 días de 2022 a febrero de 2026, baja a 14 en marzo y a 3 en junio">
+<svg viewBox="0 0 900 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chart: the median remediation deadline in the KEV catalogue holds at 21 days from 2022 to February 2026, drops to 14 in March and to 3 in June">
   <g font-family="'JetBrains Mono', monospace" font-size="11" fill="#5E5D59">
     <text x="72" y="75" text-anchor="end">21</text>
     <text x="72" y="148" text-anchor="end">14</text>
@@ -91,52 +92,52 @@ Y en 2026 se rompe. Mes a mes:
   <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5E5D59" text-anchor="middle">
     <text x="120" y="311">2022</text><text x="186" y="311">2023</text>
     <text x="251" y="311">2024</text><text x="316" y="311">2025</text>
-    <text x="382" y="311">ENE</text><text x="447" y="311">FEB</text>
-    <text x="513" y="311">MAR</text><text x="578" y="311">ABR</text>
+    <text x="382" y="311">JAN</text><text x="447" y="311">FEB</text>
+    <text x="513" y="311">MAR</text><text x="578" y="311">APR</text>
     <text x="644" y="311">MAY</text><text x="709" y="311">JUN</text>
-    <text x="775" y="311">JUL</text><text x="840" y="311">AGO</text>
+    <text x="775" y="311">JUL</text><text x="840" y="311">AUG</text>
   </g>
   <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5E5D59" text-anchor="middle">
-    <text x="251" y="330">MEDIANA ANUAL</text>
-    <text x="611" y="330">2026, MES A MES</text>
+    <text x="251" y="330">ANNUAL MEDIAN</text>
+    <text x="611" y="330">2026, MONTH BY MONTH</text>
   </g>
   <line x1="349" y1="40" x2="349" y2="296" stroke="#DEDCD1" stroke-width="1" stroke-dasharray="3 4"/>
 
   <g font-family="'Instrument Sans', sans-serif" font-size="12">
-    <text x="130" y="58" fill="#3D3D3A">21 días — el estándar durante cuatro años</text>
-    <text x="709" y="284" fill="#141413" font-weight="600">3 días</text>
+    <text x="130" y="58" fill="#3D3D3A">21 days — the standard for four years</text>
+    <text x="709" y="284" fill="#141413" font-weight="600">3 days</text>
     <text x="513" y="132" fill="#3D3D3A">14</text>
   </g>
   <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5E5D59">
-    <text x="84" y="360">MEDIANA DEL PLAZO DE REMEDIACIÓN · CATÁLOGO KEV 2026.08.04 · N=1.660</text>
+    <text x="84" y="360">MEDIAN REMEDIATION DEADLINE · KEV CATALOGUE 2026.08.04 · N=1,660</text>
   </g>
 </svg>
-<figcaption>Mediana del plazo entre <code>dateAdded</code> y <code>dueDate</code>. Los cuatro primeros puntos son medianas anuales; los ocho siguientes, mensuales de 2026. Calculado sobre el catálogo completo.</figcaption>
+<figcaption>Median deadline between <code>dateAdded</code> and <code>dueDate</code>. The first four points are annual medians; the next eight are 2026 monthly medians. Calculated over the full catalogue.</figcaption>
 </figure>
 
-| Mes de 2026 | Entradas | Mediana | Plazo mínimo |
+| 2026 month | Entries | Median | Shortest deadline |
 |---|---|---|---|
-| Enero | 17 | 21 días | 3 |
-| Febrero | 28 | 21 días | 2 |
-| Marzo | 26 | 14 días | 3 |
-| Abril | 31 | 14 días | 3 |
-| Mayo | 21 | 14 días | 3 |
-| Junio | 23 | **3 días** | 3 |
-| Julio | 26 | **3 días** | 3 |
-| Agosto (parcial) | 4 | **3 días** | 3 |
+| January | 17 | 21 days | 3 |
+| February | 28 | 21 days | 2 |
+| March | 26 | 14 days | 3 |
+| April | 31 | 14 days | 3 |
+| May | 21 | 14 days | 3 |
+| June | 23 | **3 days** | 3 |
+| July | 26 | **3 days** | 3 |
+| August (partial) | 4 | **3 days** | 3 |
 
-De las 176 entradas de 2026, **71 traen tres días o menos**. La primera con plazo de tres días es del 27 de enero: `CVE-2026-24858`, de Fortinet.
+Of the 176 entries in 2026, **71 come with three days or fewer**. The first with a three-day deadline is from 27 January: `CVE-2026-24858`, from Fortinet.
 
-### Cómo sacarlo tú mismo {#reproducir}
+### How to pull it yourself {#reproducir}
 
-Nada de esto necesita acceso privilegiado ni herramientas de pago. El catálogo es un JSON público:
+None of this needs privileged access or paid tools. The catalogue is a public JSON file:
 
 ```bash
 curl -s https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json \
   -o kev.json
 ```
 
-Y el cálculo cabe en unas pocas líneas:
+And the calculation fits in a few lines:
 
 ```python
 import json, datetime, statistics, collections
@@ -153,89 +154,89 @@ for mes in sorted(por_mes):
     print(mes, len(por_mes[mes]), statistics.median(por_mes[mes]))
 ```
 
-Lo digo porque importa más de lo que parece: **este artículo no contiene ni un dato que no puedas recalcular en dos minutos.** Si algo de lo que sigue te parece dudoso, compruébalo.
+I mention it because it matters more than it seems: **this article contains no figure you can't recalculate in two minutes.** If anything below looks doubtful to you, check it.
 
-## La serie: tres años clavados en 21 {#serie}
+## The series: three years stuck at 21 {#serie}
 
-Merece la pena detenerse en lo estable que era esto antes de 2026. En 2023, de 187 entradas, **177 traían exactamente 21 días**. En 2024, 175 de 186. En 2025, 226 de 245.
+It's worth pausing on how stable this was before 2026. In 2023, out of 187 entries, **177 came with exactly 21 days**. In 2024, 175 out of 186. In 2025, 226 out of 245.
 
-Eso no es una tendencia: es una regla. El plazo no dependía de la vulnerabilidad. Daba igual que fuera una ejecución remota sin autenticar en un dispositivo de perímetro o una escalada local que requiere ya estar dentro: 21 días para las dos.
+That's not a trend: it's a rule. The deadline didn't depend on the vulnerability. It made no difference whether it was unauthenticated remote code execution on a perimeter device or a local privilege escalation that requires you to be inside already: 21 days for both.
 
-Y tenía su lógica. Un plazo fijo es fácil de auditar, fácil de planificar y no obliga a nadie a discutir cada caso. El coste es que trata igual lo que no es igual.
+And it made sense. A fixed deadline is easy to audit, easy to plan for and doesn't force anyone to argue each case. The cost is that it treats unequal things equally.
 
-## Qué cambió: BOD 26-04 {#bod}
+## What changed: BOD 26-04 {#bod}
 
-En 2026 CISA publicó la directiva **BOD 26-04, *Prioritizing Security Updates Based on Risk***, que **deroga y sustituye a BOD 22-01** — la que creó el catálogo KEV y el plazo fijo — y también a BOD 19-02. Obliga a las agencias del Ejecutivo Civil Federal de EE. UU. y a los proveedores cloud de FedRAMP.
+In 2026 CISA issued directive **BOD 26-04, *Prioritizing Security Updates Based on Risk***, which **revokes and supersedes BOD 22-01** — the one that created the KEV catalogue and the fixed deadline — as well as BOD 19-02. It binds US Federal Civilian Executive Branch agencies and FedRAMP cloud providers.
 
-El cambio de fondo es que el plazo deja de ser una constante y pasa a salir de una combinación de señales de riesgo:
+The underlying change is that the deadline stops being a constant and instead comes from a combination of risk signals:
 
-| Señal | Qué pregunta |
+| Signal | What it asks |
 |---|---|
-| Exposición pública | ¿Es alcanzable desde Internet? |
-| Presencia en el KEV | ¿Hay explotación confirmada? |
-| Automatizable | ¿Se puede lanzar a escala sin intervención humana? |
-| Impacto técnico | ¿Control parcial o control total del sistema? |
+| Public exposure | Is it reachable from the internet? |
+| Presence in KEV | Is there confirmed exploitation? |
+| Automatable | Can it be launched at scale without human intervention? |
+| Technical impact | Partial or total control of the system? |
 
-Del cruce salen escalones muy separados: desde **arreglarlo en la próxima actualización del sistema**, para lo que no está expuesto ni explotado, hasta **tres días** para el peor caso. Y ese peor caso —expuesto, en el KEV, automatizable y con control total— no se cierra parcheando: la directiva exige además **triaje forense**, es decir, comprobar si el sistema ya estaba comprometido *antes* de aplicar el parche.
+The combination produces widely spaced tiers: from **fix it in the system's next update**, for anything neither exposed nor exploited, down to **three days** for the worst case. And that worst case — exposed, in KEV, automatable and with total control — isn't closed by patching: the directive also requires **forensic triage**, i.e. checking whether the system was already compromised *before* the patch was applied.
 
-Es el mismo marco de decisión que ya vimos actuar en el caso de SharePoint: no una nota de 0 a 10, sino un árbol de preguntas. Lo que allí se veía en un CVE suelto, aquí se ve en la serie completa.
+It's the same decision framework we already saw at work in the SharePoint case: not a 0-to-10 score, but a tree of questions. What showed up there in a single CVE shows up here across the whole series.
 
-## Por qué tres días y no veintiuno {#por-que}
+## Why three days and not twenty-one {#por-que}
 
-La lectura fácil sería "CISA se ha puesto dura". Creo que es al revés, y los datos lo apoyan: la directiva **relaja** los plazos de casi todo y los aprieta solo donde hace falta.
+The easy reading would be "CISA has got tough". I think it's the other way round, and the data backs it up: the directive **relaxes** the deadlines for almost everything and tightens them only where needed.
 
-Fíjate en la columna del mínimo de la tabla mensual: ya en enero y febrero de 2026, con mediana de 21, había entradas con plazos de 2 y 3 días. El escalón no apareció de golpe en junio; lo que pasó en junio es que **el perfil de lo que entra en el catálogo se llenó de casos del tramo peor**.
+Look at the minimum column in the monthly table: as early as January and February 2026, with a median of 21, there were entries with deadlines of 2 and 3 days. The tier didn't appear out of nowhere in June; what happened in June is that **the profile of what enters the catalogue filled up with worst-tier cases**.
 
-Y ahí está lo interesante, porque la razón por la que el plazo se acorta es la misma que medí en el honeypot: **la explotación automatizada no espera**. Si un fallo es alcanzable desde Internet, no requiere credenciales y se puede meter en un escáner, el tiempo entre que se publica y que alguien lo prueba contra todo el rango de direcciones no se mide en semanas. Un plazo de 21 días para algo así no protege de nada; solo documenta con retraso.
+And that's where it gets interesting, because the reason the deadline shrinks is the same one I measured in the honeypot: **automated exploitation doesn't wait**. If a flaw is reachable from the internet, needs no credentials and can be dropped into a scanner, the time between its publication and someone trying it against the entire address range isn't measured in weeks. A 21-day deadline for something like that protects against nothing; it just documents after the fact.
 
-Un matiz que conviene no pasar por alto: el porcentaje de entradas con uso conocido en campañas de ransomware **no ha subido** — 23 % en 2024, 11 % en 2025, 12 % en lo que va de 2026. El endurecimiento no responde a más ransomware, sino a una forma distinta de clasificar la urgencia.
+A nuance worth not missing: the share of entries with known use in ransomware campaigns **hasn't gone up** — 23 % in 2024, 11 % in 2025, 12 % so far in 2026. The tightening isn't a response to more ransomware, but to a different way of classifying urgency.
 
-## Qué significa si no eres una agencia federal {#que-significa}
+## What it means if you're not a federal agency {#que-significa}
 
-Formalmente, nada: BOD 26-04 obliga a agencias federales estadounidenses, no a una PYME de Lanzarote ni a una empresa española.
+Formally, nothing: BOD 26-04 binds US federal agencies, not a small business in Lanzarote or a Spanish company.
 
-En la práctica, bastante, por dos motivos.
+In practice, quite a lot, for two reasons.
 
-El primero es que **el catálogo KEV se ha convertido en el estándar informal de "esto sí importa"** para medio sector. Aseguradoras, marcos de cumplimiento, herramientas de gestión de vulnerabilidades y pliegos de contratación lo referencian. Cuando el emisor de esa lista decide que ciertos casos requieren tres días, ese número acaba filtrándose a los contratos de mantenimiento de todo el mundo.
+The first is that **the KEV catalogue has become the informal "this one really matters" standard** for half the industry. Insurers, compliance frameworks, vulnerability management tools and procurement tenders reference it. When the issuer of that list decides certain cases need three days, that number ends up seeping into maintenance contracts everywhere.
 
-El segundo es más directo: **el plazo no lo pone CISA, lo pone el atacante.** CISA solo lo está midiendo mejor. Tu servidor no tiene 21 días porque una directiva lo dijera; tiene el tiempo que tarde alguien en incluirlo en un barrido.
+The second is more direct: **the deadline isn't set by CISA, it's set by the attacker.** CISA is just measuring it better. Your server doesn't have 21 days because a directive said so; it has however long it takes someone to include it in a sweep.
 
-La consecuencia operativa incomoda: si el escenario peor exige tres días, **la ventana de mantenimiento tiene que existir antes que el CVE**. No se puede negociar con dirección un corte de servicio de urgencia en 72 horas si no hay un procedimiento previo que lo permita. La preparación es el control, no la reacción.
+The operational consequence is uncomfortable: if the worst case demands three days, **the maintenance window has to exist before the CVE does**. You can't negotiate an emergency outage with management within 72 hours unless there's a prior procedure that allows it. Preparation is the control, not the reaction.
 
-## Qué se puede hacer con un equipo pequeño {#que-hacer}
+## What a small team can do {#que-hacer}
 
-Sin plantilla dedicada, el margen es estrecho pero no nulo:
+Without dedicated staff, the margin is narrow but not zero:
 
-1. **Saber qué tienes expuesto.** El primer filtro del árbol de decisión es la exposición pública, y es también el único que puedes cambiar tú de forma barata. Un inventario de lo que responde desde Internet vale más que cualquier suscripción de inteligencia.
-2. **Suscribirse al KEV, no a "todos los CVE".** Son unas 180 entradas al año, no 40.000. Es una cantidad que una persona puede revisar.
-3. **Tener la ventana de mantenimiento acordada de antemano**, con el procedimiento de aviso y de reversión escrito. Tres días no dan para inventarse un proceso.
-4. **Separar parchear de comprobar.** La parte de BOD 26-04 que más se ignora es el triaje forense: si algo llevaba días expuesto y explotable, parchear y seguir no responde a la pregunta de si ya entraron. Los artefactos de compromiso sobreviven al parche — [con SharePoint eso se ve muy claro]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/#cadena' | relative_url }}).
-5. **Aceptar que no todo es urgente.** Esta es la otra cara, y la más útil: la directiva permite aplazar explícitamente lo de bajo riesgo. Un equipo pequeño que intenta parchearlo todo con la misma prisa llega tarde a lo que importa.
+1. **Know what you have exposed.** The first filter in the decision tree is public exposure, and it's also the only one you can change cheaply yourself. An inventory of what answers from the internet is worth more than any intelligence subscription.
+2. **Subscribe to KEV, not to "every CVE".** It's around 180 entries a year, not 40,000. That's an amount one person can review.
+3. **Have the maintenance window agreed in advance**, with the notification and rollback procedure written down. Three days isn't enough to invent a process.
+4. **Separate patching from checking.** The most ignored part of BOD 26-04 is forensic triage: if something had been exposed and exploitable for days, patching and moving on doesn't answer the question of whether they already got in. Indicators of compromise survive the patch — [with SharePoint that's very clear]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/#cadena' | relative_url }}).
+5. **Accept that not everything is urgent.** This is the other side, and the most useful one: the directive explicitly allows low-risk items to be deferred. A small team that tries to patch everything with the same urgency arrives late to what matters.
 
-## Conclusiones {#conclusiones}
+## Conclusions {#conclusiones}
 
-1. **El estándar de 21 días existió y ha terminado.** Tres años con más del 90 % de las entradas en ese plazo exacto, y una mediana de 3 días desde junio de 2026.
-2. **El cambio no es de intensidad, es de método.** Se pasa de un plazo fijo para todo a un plazo derivado de exposición, explotación confirmada, automatización e impacto.
-3. **La urgencia ya no la fija la gravedad.** La fija que el fallo sea alcanzable y automatizable — exactamente lo que se observa desde un honeypot.
-4. **Tres días no es un objetivo de parcheo, es un objetivo de preparación.** Se cumple con la ventana de mantenimiento y el procedimiento ya montados, o no se cumple.
-5. **Parchear no responde si ya entraron.** El tramo más urgente exige triaje forense, y esa parte no tiene atajo.
+1. **The 21-day standard existed and is over.** Three years with more than 90 % of entries on exactly that deadline, and a median of 3 days since June 2026.
+2. **The change isn't one of intensity, it's one of method.** It moves from a fixed deadline for everything to a deadline derived from exposure, confirmed exploitation, automation and impact.
+3. **Urgency is no longer set by severity.** It's set by the flaw being reachable and automatable — exactly what you observe from a honeypot.
+4. **Three days isn't a patching target, it's a preparedness target.** You meet it with the maintenance window and the procedure already in place, or you don't meet it.
+5. **Patching doesn't tell you whether they already got in.** The most urgent tier requires forensic triage, and that part has no shortcut.
 
-## Limitaciones {#limitaciones}
+## Limitations {#limitaciones}
 
-- **El KEV solo contiene lo explotado *y conocido*.** No es el universo de lo que se explota; es el subconjunto que CISA ha confirmado y decidido publicar. Los cambios en el catálogo pueden reflejar cambios en el criterio de publicación tanto como cambios en la realidad.
-- **Mido plazos, no cumplimiento.** El catálogo dice para cuándo había que arreglarlo, no si alguien lo arregló. No tengo ningún dato sobre tasas de cumplimiento reales.
-- **Correlación, no causa demostrada.** Atribuyo el escalón a BOD 26-04 porque coincide en el tiempo y porque la directiva describe exactamente esos escalones, pero no he verificado entrada por entrada qué combinación del árbol le aplicaron a cada una.
-- **Agosto de 2026 son cuatro entradas.** La mediana de un mes con `n=4` no sostiene ninguna tendencia por sí sola; está en la tabla por completitud.
-- **La obligación es solo para agencias FCEB de EE. UU.** Todo lo que digo sobre su efecto fuera de ese ámbito es interpretación mía, no un requisito.
-- **Es una foto del 4 de agosto de 2026.** El catálogo cambia cada semana; el cálculo es reproducible, el resultado puede no serlo dentro de unos meses.
+- **KEV only contains what is exploited *and known*.** It isn't the universe of what gets exploited; it's the subset CISA has confirmed and decided to publish. Changes in the catalogue may reflect changes in publication criteria as much as changes in reality.
+- **I measure deadlines, not compliance.** The catalogue says by when something had to be fixed, not whether anyone fixed it. I have no data at all on real compliance rates.
+- **Correlation, not proven causation.** I attribute the step change to BOD 26-04 because it coincides in time and because the directive describes exactly those tiers, but I haven't verified entry by entry which combination of the tree was applied to each one.
+- **August 2026 is four entries.** The median of a month with `n=4` doesn't support any trend on its own; it's in the table for completeness.
+- **The obligation applies only to US FCEB agencies.** Everything I say about its effect outside that scope is my own interpretation, not a requirement.
+- **It's a snapshot as of 4 August 2026.** The catalogue changes every week; the calculation is reproducible, the result may not be in a few months' time.
 
-## Referencias {#referencias}
+## References {#referencias}
 
 <ol class="refs">
-<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities Catalog</a>. CISA. Versión 2026.08.04, 1.660 entradas, descargada el 5 de agosto de 2026.</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities Catalog</a>. CISA. Version 2026.08.04, 1,660 entries, downloaded on 5 August 2026.</li>
 <li><a href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk">BOD 26-04 — Prioritizing Security Updates Based on Risk</a>. CISA.</li>
-<li><a href="https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk">BOD 26-04 — Implementation Guidance</a>. CISA, con la tabla de escalones y el requisito de triaje forense.</li>
-<li><a href="https://www.cisa.gov/news-events/directives/binding-operational-directive-22-01">BOD 22-01</a>. CISA, la directiva derogada que creó el catálogo y el plazo fijo.</li>
-<li><a href="https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc">SSVC — Stakeholder-Specific Vulnerability Categorization</a>. CISA, el árbol de decisión detrás de los escalones.</li>
-<li><a href="https://nucleussec.com/blog/navigating-requirements-cisa-bod-26-04/">Navigating the requirements of CISA BOD 26-04</a>. Nucleus Security, desglose de los tramos de plazo.</li>
+<li><a href="https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk">BOD 26-04 — Implementation Guidance</a>. CISA, with the tier table and the forensic triage requirement.</li>
+<li><a href="https://www.cisa.gov/news-events/directives/binding-operational-directive-22-01">BOD 22-01</a>. CISA, the revoked directive that created the catalogue and the fixed deadline.</li>
+<li><a href="https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc">SSVC — Stakeholder-Specific Vulnerability Categorization</a>. CISA, the decision tree behind the tiers.</li>
+<li><a href="https://nucleussec.com/blog/navigating-requirements-cisa-bod-26-04/">Navigating the requirements of CISA BOD 26-04</a>. Nucleus Security, breakdown of the deadline tiers.</li>
 </ol>

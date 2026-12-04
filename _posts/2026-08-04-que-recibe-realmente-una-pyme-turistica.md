@@ -1,205 +1,206 @@
 ---
 layout: research
-title: "Qué recibe realmente una PYME turística expuesta a Internet"
+title: "What an internet-facing small tourism business actually receives"
 date: 2026-08-04
-lead: "Un honeypot multi-servicio simulando un alojamiento de Lanzarote, expuesto sin publicidad ni indexación. Casi 200 intentos de intrusión en menos de una hora."
-description: "Resultados de siete semanas de captura con un honeypot T-Pot que simula la infraestructura de una PYME hotelera: volumen, origen y naturaleza de los ataques recibidos."
+lang: en
+lead: "A multi-service honeypot posing as a holiday accommodation business in Lanzarote, exposed with no advertising and no indexing. Almost 200 intrusion attempts in under an hour."
+description: "Results from seven weeks of capture with a T-Pot honeypot simulating the infrastructure of a small hotel business: the volume, origin and nature of the attacks it received."
 stack: "T-Pot · Cowrie · Dionaea · Sentrypeer · H0neytr4p · Tanner · Suricata · Elastic"
 author: "Fray García"
 image: "/assets/img/og/honeypot-pyme.png"
 toc:
-  - title: "Introducción"
+  - title: "Introduction"
     id: introduccion
-  - title: "El montaje"
+  - title: "The set-up"
     id: montaje
-  - title: "Resultados"
+  - title: "Results"
     id: resultados
     children:
-      - title: "El tiempo hasta el primer ataque"
+      - title: "Time to first attack"
         id: primer-ataque
-      - title: "Volumen por sensor, en tres ventanas"
+      - title: "Volume per sensor, across three windows"
         id: volumen-por-sensor
-      - title: "El sensor que no esperaba"
+      - title: "The sensor I didn't expect"
         id: sip
-      - title: "Origen"
+      - title: "Origin"
         id: origen
-  - title: "Lectura de los datos"
+  - title: "Reading the data"
     id: lectura
     children:
-      - title: "El ataque es indiscriminado, y por eso llega"
+      - title: "The attack is indiscriminate, and that is why it arrives"
         id: indiscriminado
-      - title: "El tiempo de exposición es la métrica que importa"
+      - title: "Exposure time is the metric that matters"
         id: tiempo-exposicion
-      - title: "Lo que un escáner busca es lo barato"
+      - title: "What a scanner looks for is the cheap stuff"
         id: lo-barato
-  - title: "Conclusiones"
+  - title: "Conclusions"
     id: conclusiones
-  - title: "Limitaciones"
+  - title: "Limitations"
     id: limitaciones
-  - title: "Referencias"
+  - title: "References"
     id: referencias
 ---
 
-## Introducción {#introduccion}
+## Introduction {#introduccion}
 
-Cuando se habla de ciberseguridad con una PYME hotelera, la conversación suele encallar en la misma frase: *"¿quién iba a querer atacarnos a nosotros?"*. Es una pregunta razonable. Un apartamento turístico de veinte plazas no guarda propiedad intelectual, no cotiza en bolsa y no aparece en las noticias.
+When you talk about cybersecurity with a small hotel business, the conversation tends to run aground on the same line: *"who would want to attack us?"*. It's a reasonable question. A twenty-bed holiday apartment block holds no intellectual property, isn't listed on the stock exchange and never makes the news.
 
-La respuesta habitual —"todo el mundo es un objetivo"— es cierta pero inútil, porque no se puede medir. Así que en lugar de repetirla, monté algo que pudiera responderla con datos: un **honeypot** que simulara la infraestructura típica de un alojamiento turístico de Lanzarote, lo expuse a Internet y conté lo que llegaba.
+The usual answer — "everyone is a target" — is true but useless, because you can't measure it. So instead of repeating it, I built something that could answer it with data: a **honeypot** that simulated the typical infrastructure of a holiday accommodation business in Lanzarote. I exposed it to the internet and counted what came in.
 
-Este artículo recoge lo que registró. La conclusión adelantada es que la pregunta está mal formulada: **nadie quiere atacarles a ellos en particular**, y eso es precisamente lo que hace que los ataquen.
+This article covers what it recorded. The conclusion, up front, is that the question is the wrong one: **nobody wants to attack them in particular**, and that is precisely why they get attacked.
 
-## El montaje {#montaje}
+## The set-up {#montaje}
 
-La plataforma es [T-Pot](https://github.com/telekom-security/tpotce), una distribución que orquesta varios honeypots en contenedores Docker con una pila Elastic detrás para centralizar y visualizar los eventos.
+The platform is [T-Pot](https://github.com/telekom-security/tpotce), a distribution that orchestrates several honeypots in Docker containers, with an Elastic stack behind them to centralise and visualise the events.
 
-Desplegado sobre una instancia de **Oracle Cloud Free Tier**, con un dominio señuelo registrado a nombre de un alojamiento ficticio para que la superficie fuese coherente: si un atacante resolvía el nombre, encontraba algo que parecía un hotel pequeño.
+It was deployed on an **Oracle Cloud Free Tier** instance, with a decoy domain registered in the name of a fictitious accommodation business so that the surface was consistent: if an attacker resolved the name, they found something that looked like a small hotel.
 
-Los sensores activos y qué simulaba cada uno:
+The active sensors and what each one simulated:
 
-| Honeypot | Superficie que simula |
+| Honeypot | Surface it simulates |
 |---|---|
-| `Cowrie` | SSH y Telnet, con sesión interactiva completa |
-| `H0neytr4p` | Multi-protocolo, varios puertos |
-| `Tanner` | Aplicación web, vulnerabilidades HTTP/HTTPS |
-| `Ciscoasa` | Interfaz HTTPS de un firewall Cisco |
-| `Dionaea` | Captura de malware |
+| `Cowrie` | SSH and Telnet, with a full interactive session |
+| `H0neytr4p` | Multi-protocol, several ports |
+| `Tanner` | Web application, HTTP/HTTPS vulnerabilities |
+| `Ciscoasa` | HTTPS interface of a Cisco firewall |
+| `Dionaea` | Malware capture |
 
-Cowrie es el más informativo de todos: no solo registra el intento de autenticación, sino que **deja entrar** al atacante a un sistema de archivos falso y graba la sesión entera — qué comandos ejecuta, qué descarga, qué intenta hacer después.
+Cowrie is the most informative of them all: it doesn't just log the authentication attempt, it **lets the attacker in** to a fake file system and records the whole session — which commands they run, what they download, what they try to do next.
 
 <figure>
-  <img src="/assets/img/research/tpot-inicio.png" alt="Pantalla de inicio de T-Pot con los accesos a Attack Map, Cyberchef, Elasticvue, Kibana y Spiderfoot">
-  <figcaption>La pantalla de entrada de T-Pot 24.04.1. Cada enlace es una herramienta distinta sobre el mismo conjunto de datos; el análisis de este artículo sale de Kibana.</figcaption>
+  <img src="/assets/img/research/tpot-inicio.png" alt="T-Pot landing page with links to Attack Map, Cyberchef, Elasticvue, Kibana and Spiderfoot">
+  <figcaption>The T-Pot 24.04.1 landing page. Each link is a different tool over the same data set; the analysis in this article comes from Kibana.</figcaption>
 </figure>
 
-> El sistema se expuso sin ninguna campaña de publicidad, sin enviar la URL a nadie y sin indexación web. Nadie sabía que existía.
+> The system was exposed without any advertising campaign, without sending the URL to anyone and without web indexing. Nobody knew it existed.
 
-## Resultados {#resultados}
+## Results {#resultados}
 
-### El tiempo hasta el primer ataque {#primer-ataque}
+### Time to first attack {#primer-ataque}
 
-En **menos de 60 minutos** desde la exposición, el sistema registró **casi 200 intentos de intrusión automatizados**.
+In **under 60 minutes** from exposure, the system had logged **almost 200 automated intrusion attempts**.
 
-Ese dato, por sí solo, responde a la pregunta del principio mejor que cualquier argumento. No hubo un periodo de gracia, ni una fase en la que alguien "descubriera" el servidor. La superficie de ataque de Internet se recorre de forma continua y exhaustiva, y un servidor nuevo entra en las listas en cuestión de minutos.
+That figure alone answers the opening question better than any argument. There was no grace period, no phase in which someone "discovered" the server. The internet's attack surface is swept continuously and exhaustively, and a new server lands on the lists within minutes.
 
-En las **primeras 24 horas**: **417 ataques** registrados.
+In the **first 24 hours**: **417 attacks** logged.
 
-### Volumen por sensor, en tres ventanas {#volumen-por-sensor}
+### Volume per sensor, across three windows {#volumen-por-sensor}
 
-Aquí conviene ser preciso con algo que se malinterpreta con facilidad, porque yo mismo lo presenté mal en una primera versión de este artículo: **las cifras de un honeypot no significan nada sin decir de qué ventana temporal son.**
+It's worth being precise here about something that is easily misread, because I presented it wrongly myself in a first version of this article: **honeypot figures mean nothing unless you say which time window they cover.**
 
-En las **primeras 48 horas** de exposición, el reparto por sensor era este:
+In the **first 48 hours** of exposure, the breakdown by sensor was:
 
-| Honeypot | Eventos | Servicio |
+| Honeypot | Events | Service |
 |---|---|---|
-| `H0neytr4p` | ~16.000 | Multi-protocolo |
-| `Cowrie` | ~11.000 | SSH / Telnet |
-| `Tanner` | ~5.000 | HTTP / HTTPS |
-| `Ciscoasa` | ~1.000 | HTTPS (firewall) |
-| **Total 48 h** | **~33.000** | |
+| `H0neytr4p` | ~16,000 | Multi-protocol |
+| `Cowrie` | ~11,000 | SSH / Telnet |
+| `Tanner` | ~5,000 | HTTP / HTTPS |
+| `Ciscoasa` | ~1,000 | HTTPS (firewall) |
+| **Total 48 h** | **~33,000** | |
 
-Dos meses después, con el sistema ya asentado en las listas de escaneo, una ventana de **24 horas** sola registraba más que aquellas 48 primeras:
-
-<figure>
-  <img src="/assets/img/research/tpot-24h.png" alt="Panel de T-Pot en Kibana mostrando 37.000 ataques en 24 horas repartidos entre Dionaea, Cowrie, Sentrypeer y otros sensores">
-  <figcaption>Últimas 24 horas, 19–20 de mayo de 2026: 37.000 eventos. Dionaea (18k) y Cowrie (13k) concentran la mayoría.</figcaption>
-</figure>
-
-Y al abrir la ventana a **una semana**, la cifra y el reparto cambian de escala:
+Two months later, with the system well established on the scanning lists, a single **24-hour** window logged more than those first 48 hours:
 
 <figure>
-  <img src="/assets/img/research/tpot-semana.png" alt="Panel de T-Pot mostrando 288.000 ataques en una semana, con Dionaea, Cowrie y Sentrypeer como sensores principales">
-  <figcaption>14–19 de mayo de 2026: 288.000 eventos en siete días. Los puertos más golpeados son 445 (SMB), 5060 (SIP), 443, 80 y 22.</figcaption>
+  <img src="/assets/img/research/tpot-24h.png" alt="T-Pot dashboard in Kibana showing 37,000 attacks in 24 hours spread across Dionaea, Cowrie, Sentrypeer and other sensors">
+  <figcaption>Last 24 hours, 19–20 May 2026: 37,000 events. Dionaea (18k) and Cowrie (13k) account for most of them.</figcaption>
 </figure>
 
-| Honeypot | Eventos (1 semana) | Servicio |
+And when the window is widened to **one week**, the figure and the breakdown change scale:
+
+<figure>
+  <img src="/assets/img/research/tpot-semana.png" alt="T-Pot dashboard showing 288,000 attacks in one week, with Dionaea, Cowrie and Sentrypeer as the main sensors">
+  <figcaption>14–19 May 2026: 288,000 events in seven days. The most targeted ports are 445 (SMB), 5060 (SIP), 443, 80 and 22.</figcaption>
+</figure>
+
+| Honeypot | Events (1 week) | Service |
 |---|---|---|
-| `Dionaea` | ~89.000 | Captura de malware (SMB, puerto 445) |
-| `Cowrie` | ~63.000 | SSH / Telnet |
-| `Sentrypeer` | ~59.000 | SIP / VoIP (puerto 5060) |
-| `H0neytr4p` | ~34.000 | Multi-protocolo |
-| `Tanner` | ~19.000 | HTTP / HTTPS |
-| **Total 7 días** | **~288.000** | |
+| `Dionaea` | ~89,000 | Malware capture (SMB, port 445) |
+| `Cowrie` | ~63,000 | SSH / Telnet |
+| `Sentrypeer` | ~59,000 | SIP / VoIP (port 5060) |
+| `H0neytr4p` | ~34,000 | Multi-protocol |
+| `Tanner` | ~19,000 | HTTP / HTTPS |
+| **Total 7 days** | **~288,000** | |
 
-Puestos uno junto a otro, los tres cortes dicen algo que ninguno dice por separado:
+Side by side, the three snapshots say something none of them says on its own:
 
-1. **El volumen crece con el tiempo de exposición.** De 417 ataques el primer día a ~37.000 en un día cualquiera dos meses después. Un servidor nuevo no entra de golpe en todas las listas: entra en unas cuantas, y esas listas se copian.
-2. **La mezcla también cambia.** En las primeras 48 horas mandaba la fuerza bruta sobre SSH y la sonda multi-protocolo. A escala de semana pasan al frente la **captura de malware sobre SMB** y el **fraude telefónico sobre SIP**, dos superficies que ni siquiera aparecían en el corte inicial.
+1. **Volume grows with exposure time.** From 417 attacks on day one to ~37,000 on an ordinary day two months later. A new server doesn't land on every list at once: it lands on a few, and those lists get copied.
+2. **The mix changes too.** In the first 48 hours, SSH brute force and multi-protocol probing dominated. At the scale of a week, **malware capture over SMB** and **telephony fraud over SIP** move to the front — two surfaces that didn't even appear in the initial snapshot.
 
-La segunda conclusión es la que más cambia el consejo práctico. Si mides 48 horas y decides a partir de ahí, te llevas la idea de que el problema es SSH. Lo es al principio. Después es otro.
+The second conclusion is the one that changes the practical advice most. If you measure 48 hours and decide on that basis, you come away thinking the problem is SSH. It is at the start. After that it's something else.
 
-### El sensor que no esperaba {#sip}
+### The sensor I didn't expect {#sip}
 
-De todo el despliegue, el resultado que menos me esperaba es el de **Sentrypeer**: 59.000 eventos en una semana simulando una centralita SIP. Es el tercer sensor por volumen, por delante de la sonda web.
+Of the whole deployment, the result I least expected was **Sentrypeer**: 59,000 events in a week simulating a SIP PBX. It's the third sensor by volume, ahead of the web sensor.
 
 <figure>
-  <img src="/assets/img/research/tpot-sentrypeer.png" alt="Panel de Sentrypeer: reparto de métodos SIP, agentes de usuario, ASN de origen y relación entre IP de origen y número marcado">
-  <figcaption>Panel de Sentrypeer. Arriba, el reparto de métodos SIP y de agentes de usuario declarados. Abajo a la izquierda, los ASN de origen; el titular del AS con más tráfico se ha omitido a propósito — es una persona física, y de ella solo consta que por su red salió tráfico, no que atacara nadie.</figcaption>
+  <img src="/assets/img/research/tpot-sentrypeer.png" alt="Sentrypeer dashboard: breakdown of SIP methods, user agents, source ASNs and the relationship between source IP and dialled number">
+  <figcaption>Sentrypeer dashboard. At the top, the breakdown of SIP methods and declared user agents. Bottom left, the source ASNs; the holder of the AS with the most traffic has been deliberately left out — it's a private individual, and all that is known is that traffic left through their network, not that they attacked anyone.</figcaption>
 </figure>
 
-Los datos del panel explican bien qué se está buscando. El método dominante es `REGISTER`, es decir, intentos de darse de alta como extensión en la centralita, no llamadas. Los agentes de usuario declarados imitan teléfonos reales —Linksys SPA942, Polycom SoundPoint, Avaya One-X, Cisco IP Phone 7965— para pasar por terminales legítimos.
+The dashboard data explains clearly what is being sought. The dominant method is `REGISTER` — attempts to register as an extension on the PBX, not calls. The declared user agents imitate real handsets — Linksys SPA942, Polycom SoundPoint, Avaya One-X, Cisco IP Phone 7965 — to pass as legitimate endpoints.
 
-El objetivo de esto es el **fraude telefónico**: si consigues registrarte en una centralita ajena, cursas llamadas a números de tarificación especial y la factura la paga el titular. Es un negocio que existe desde hace décadas y que sigue funcionando porque muy poca gente vigila el puerto 5060.
+The goal is **telephony fraud**: if you manage to register on someone else's PBX, you route calls to premium-rate numbers and the account holder pays the bill. It's a business that has existed for decades and still works because very few people keep an eye on port 5060.
 
-Para un alojamiento turístico esto es más relevante que la media de los hallazgos, porque **la centralita es un equipo que casi todos tienen y casi nadie considera parte del perímetro informático**. La instala el proveedor de telefonía, se queda con su configuración por defecto y no vuelve a tocarse. No aparece en ningún inventario de TI.
+For a holiday accommodation business this is more relevant than the average finding, because **the PBX is a device almost everyone has and almost nobody considers part of the IT perimeter**. The telephony provider installs it, it keeps its default configuration and nobody touches it again. It doesn't appear in any IT inventory.
 
-### Origen {#origen}
+### Origin {#origen}
 
-Los cinco países con mayor volumen:
+The five countries with the highest volume:
 
-1. Estados Unidos
-2. Holanda
-3. Filipinas
+1. United States
+2. Netherlands
+3. Philippines
 4. Argentina
-5. Arabia Saudí
+5. Saudi Arabia
 
-Conviene leer esta lista con cuidado. **No indica quién ataca, indica desde dónde sale el tráfico.** Estados Unidos y Holanda encabezan la lista porque concentran infraestructura de alojamiento barata y abundante, no porque el ataque se origine allí. El proyecto excluyó explícitamente la atribución de su alcance: los datos permiten análisis estadístico y de patrones, no perfiles individuales.
+This list needs reading carefully. **It doesn't show who is attacking; it shows where the traffic comes from.** The United States and the Netherlands top the list because they concentrate cheap, plentiful hosting infrastructure, not because the attacks originate there. The project explicitly excluded attribution from its scope: the data supports statistical and pattern analysis, not individual profiles.
 
-## Lectura de los datos {#lectura}
+## Reading the data {#lectura}
 
-### El ataque es indiscriminado, y por eso llega {#indiscriminado}
+### The attack is indiscriminate, and that is why it arrives {#indiscriminado}
 
-El hallazgo relevante no es el volumen, es su **naturaleza**. Ninguno de esos 288.000 eventos semanales iba dirigido a un hotel de Lanzarote. Iban dirigidos a *cualquier cosa que respondiera*.
+The relevant finding isn't the volume, it's the **nature** of it. None of those 288,000 weekly events was aimed at a hotel in Lanzarote. They were aimed at *anything that answered*.
 
-Eso cambia el modelo de amenaza de una PYME por completo. La pregunta deja de ser *"¿tenemos algo que alguien quiera?"* y pasa a ser *"¿estamos por debajo del umbral de lo que un escáner automático explota sin intervención humana?"*. Es una pregunta mucho más fácil de responder, y mucho más fácil de accionar.
+That changes a small business's threat model completely. The question stops being *"do we have anything anyone wants?"* and becomes *"are we below the threshold of what an automated scanner exploits without human intervention?"*. That question is much easier to answer, and much easier to act on.
 
-### El tiempo de exposición es la métrica que importa {#tiempo-exposicion}
+### Exposure time is the metric that matters {#tiempo-exposicion}
 
-Si el primer intento llega en menos de una hora, el margen para "ya lo configuraremos bien la semana que viene" no existe. Un servicio se despliega endurecido o se despliega comprometido; no hay un estado intermedio que dure.
+If the first attempt arrives in under an hour, there is no margin for "we'll configure it properly next week". A service is either deployed hardened or deployed compromised; there is no intermediate state that lasts.
 
-Esto tiene una consecuencia práctica concreta para un alojamiento: **el momento de mayor riesgo no es cuando el sistema lleva años funcionando, sino el día que se instala algo nuevo.** Un TPV nuevo, una cámara IP, un router que el proveedor deja con las credenciales por defecto "temporalmente".
+This has a concrete practical consequence for an accommodation business: **the moment of greatest risk is not when the system has been running for years, but the day something new is installed.** A new point-of-sale terminal, an IP camera, a router the provider leaves with default credentials "temporarily".
 
-### Lo que un escáner busca es lo barato {#lo-barato}
+### What a scanner looks for is the cheap stuff {#lo-barato}
 
-El reparto por sensor lo dice: SMB, SSH, SIP y web. No exploits sofisticados — credenciales por defecto, servicios de administración expuestos que no deberían estarlo, recursos compartidos abiertos y vulnerabilidades web conocidas con exploit público.
+The breakdown by sensor says it all: SMB, SSH, SIP and web. Not sophisticated exploits — default credentials, management services exposed when they shouldn't be, open shares and known web vulnerabilities with a public exploit.
 
-Eso es una buena noticia, porque significa que las medidas que cortan la mayor parte del tráfico malicioso son también las más baratas.
+That's good news, because it means the measures that cut out most of the malicious traffic are also the cheapest.
 
-## Conclusiones {#conclusiones}
+## Conclusions {#conclusiones}
 
-Para un alojamiento pequeño, de los datos se deducen cuatro cosas:
+For a small accommodation business, four things follow from the data:
 
-1. **La exposición se paga en minutos, no en meses.** No existe el periodo de gracia.
-2. **No hace falta ser un objetivo para ser atacado.** El ataque no selecciona; recorre.
-3. **La mayor parte del tráfico malicioso es automatizado y busca lo fácil.** Autenticación por clave en vez de contraseña, cerrar los servicios de administración al exterior y cambiar las credenciales por defecto neutralizan la mayoría.
-4. **Cada servicio nuevo reinicia el reloj.** El riesgo se concentra en el despliegue, no en la operación.
+1. **Exposure is paid for in minutes, not months.** There is no grace period.
+2. **You don't need to be a target to be attacked.** The attack doesn't select; it sweeps.
+3. **Most malicious traffic is automated and goes for the easy option.** Key-based authentication instead of passwords, closing management services to the outside and changing default credentials neutralise most of it.
+4. **Every new service resets the clock.** The risk is concentrated in deployment, not in operation.
 
-## Limitaciones {#limitaciones}
+## Limitations {#limitaciones}
 
-La honestidad sobre lo que estos datos **no** son es parte del resultado:
+Being honest about what this data is **not** is part of the result:
 
-- El periodo de captura fue de **7 semanas**, por debajo de las 8–12 planificadas. El conjunto de datos es menor de lo previsto y varios objetivos cuantitativos quedaron en curso al cerrar la memoria.
-- Las cifras por sensor son **lecturas del panel en ventanas concretas** —48 horas, 24 horas y 7 días—, no un recuento final consolidado de las siete semanas. Cada tabla dice de qué ventana es, y no son comparables entre sí como si fueran totales.
-- La primera versión de este artículo presentaba el corte de 48 horas como si fuera el total del periodo. Estaba mal y está corregido. Lo dejo escrito porque la corrección es parte del dato: un número de un honeypot sin su ventana temporal no significa nada.
-- Restricciones de memoria en la instancia inicial obligaron a **deshabilitar temporalmente Conpot y Elasticpot**, así que las superficies ICS/SCADA y Elasticsearch están infrarrepresentadas.
-- No se hizo atribución. Los orígenes geográficos son de la IP de salida, no del actor.
+- The capture period was **7 weeks**, short of the 8–12 planned. The data set is smaller than intended and several quantitative objectives were still in progress when the report was closed.
+- The per-sensor figures are **dashboard readings over specific windows** — 48 hours, 24 hours and 7 days — not a final consolidated count for the seven weeks. Each table says which window it covers, and they can't be compared with each other as if they were totals.
+- The first version of this article presented the 48-hour snapshot as if it were the total for the period. That was wrong and has been corrected. I'm leaving it on record because the correction is part of the data: a honeypot figure without its time window means nothing.
+- Memory constraints on the initial instance forced me to **temporarily disable Conpot and Elasticpot**, so the ICS/SCADA and Elasticsearch surfaces are under-represented.
+- No attribution was done. Geographic origins are those of the egress IP, not of the actor.
 
-Un honeypot mide lo que llega a un señuelo, no lo que le pasaría exactamente a una instalación real con su propio tráfico legítimo y sus propios usuarios. Es un indicador de la presión de fondo de Internet, y como tal hay que leerlo.
+A honeypot measures what reaches a decoy, not exactly what would happen to a real installation with its own legitimate traffic and its own users. It's an indicator of the internet's background pressure, and should be read as such.
 
-## Referencias {#referencias}
+## References {#referencias}
 
 <ol class="refs">
 <li><a href="https://github.com/telekom-security/tpotce">T-Pot — The All In One Honeypot Platform</a>. Deutsche Telekom Security.</li>
 <li><a href="https://github.com/cowrie/cowrie">Cowrie SSH/Telnet Honeypot</a>.</li>
-<li><a href="https://attack.mitre.org/">MITRE ATT&amp;CK</a>, marco de referencia usado para clasificar las técnicas observadas.</li>
-<li><a href="https://github.com/fraydgarcia/tfg-honeypot-turismo">Memoria completa del proyecto</a> — 37 páginas, con la metodología, el despliegue y los datos originales.</li>
+<li><a href="https://attack.mitre.org/">MITRE ATT&amp;CK</a>, the framework used to classify the techniques observed.</li>
+<li><a href="https://github.com/fraydgarcia/tfg-honeypot-turismo">Full project report</a> — 37 pages, with the methodology, the deployment and the original data (in Spanish).</li>
 </ol>

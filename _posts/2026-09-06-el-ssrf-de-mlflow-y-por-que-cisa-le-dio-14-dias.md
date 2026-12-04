@@ -1,118 +1,117 @@
 ---
 layout: research
-title: "El SSRF de MLflow y por qué CISA le dio 14 días y no 3"
+title: "The MLflow SSRF and why CISA gave it 14 days, not 3"
 date: 2026-09-06
+lang: en
 author: "Fray García"
-lead: "CVE-2026-64849 es un 9.3 que no ejecuta código: lee la respuesta del endpoint de metadatos y se lleva las credenciales de la instancia. El plazo que le puso CISA — 14 días, no 3 — lo describe mejor que la nota de prensa."
-description: "Análisis de CVE-2026-64849: la cadena SSRF en los webhooks de MLflow, por qué el objetivo es 169.254.169.254, y por qué el catálogo KEV le asignó un plazo de 14 días bajo BOD 26-04 en lugar de los 3 del tramo peor."
+lead: "CVE-2026-64849 is a 9.3 that doesn't execute code: it reads the metadata endpoint's response and walks off with the instance's credentials. The deadline CISA set for it — 14 days, not 3 — describes it better than the press release."
+description: "Analysis of CVE-2026-64849: the SSRF chain in MLflow's webhooks, why the target is 169.254.169.254, and why the KEV catalogue assigned it a 14-day deadline under BOD 26-04 rather than the worst tier's 3."
 stack: "MLflow · CWE-918 · IMDSv2 · CISA KEV · BOD 26-04 · curl · jq"
 toc:
-  - title: "Introducción"
+  - title: "Introduction"
     id: introduccion
-  - title: "La cadena"
+  - title: "The chain"
     id: anatomia
     children:
-      - title: "El endpoint sin autenticar"
+      - title: "The unauthenticated endpoint"
         id: el-endpoint
-      - title: "El bypass de la validación"
+      - title: "The validation bypass"
         id: el-bypass
-      - title: "El objetivo: 169.254.169.254"
+      - title: "The target: 169.254.169.254"
         id: el-objetivo
-  - title: "Por qué el endpoint de metadatos es el premio"
+  - title: "Why the metadata endpoint is the prize"
     id: por-que-imds
-  - title: "El 9.3 y el plazo"
+  - title: "The 9.3 and the deadline"
     id: el-numero-y-el-plazo
     children:
-      - title: "El vector, campo a campo"
+      - title: "The vector, field by field"
         id: el-vector
-      - title: "Catorce días, no tres"
+      - title: "Fourteen days, not three"
         id: el-plazo
-      - title: "Cómo sacarlo tú mismo"
+      - title: "How to pull it yourself"
         id: reproducir
-  - title: "Qué se puede detectar"
+  - title: "What can be detected"
     id: deteccion
-  - title: "Qué se puede hacer"
+  - title: "What can be done"
     id: mitigacion
-  - title: "Conclusiones"
+  - title: "Conclusions"
     id: conclusiones
-  - title: "Limitaciones"
+  - title: "Limitations"
     id: limitaciones
-  - title: "Referencias"
+  - title: "References"
     id: referencias
 ---
 
-## Introducción {#introduccion}
+## Introduction {#introduccion}
 
-El 17 de agosto de 2026 se asignó **CVE-2026-64849**, un fallo de tipo SSRF en el
-servidor de MLflow con una puntuación CVSS de 9.3. Las primeras herramientas de
-telemetría registraron escaneo indiscriminado buscando instancias expuestas
-**a las pocas horas** de la asignación. El 19 de agosto CISA lo metió en su
-catálogo de vulnerabilidades explotadas.
+On 17 August 2026 **CVE-2026-64849** was assigned: an SSRF flaw in the MLflow
+server with a CVSS score of 9.3. The first telemetry tools logged indiscriminate
+scanning for exposed instances **within hours** of the assignment. On 19 August
+CISA added it to its catalogue of exploited vulnerabilities.
 
-Nada de eso es raro para un 9.3 sobre un producto que la gente publica sin
-autenticación. Lo que me hizo pararme fue el plazo: CISA le puso como fecha
-límite el **2 de septiembre**. Catorce días. En [el análisis del catálogo
-KEV]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}) vimos
-que desde junio de 2026 el tramo peor de la nueva directiva es de **tres días**, y
-que ahí caen las cosas alcanzables desde Internet, automatizables y con impacto
-total. Este CVE cumple los tres primeros requisitos de sobra. ¿Por qué 14 y no 3?
+None of that is unusual for a 9.3 in a product people publish without
+authentication. What made me stop was the deadline: CISA set it for
+**2 September**. Fourteen days. In [the analysis of the KEV
+catalogue]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}) we saw
+that since June 2026 the new directive's worst tier is **three days**, and that it
+covers things reachable from the internet, automatable and with total impact. This
+CVE comfortably meets the first three requirements. Why 14 and not 3?
 
-La respuesta corta, que adelanto aquí para quien no siga leyendo: porque
-**CVE-2026-64849 roba credenciales, no toma el control del sistema**. Es un fallo
-de confidencialidad, y el árbol de decisión de la directiva lo trata como lo que
-es. Y hay un segundo detalle incómodo: el control que neutraliza esta clase
-entera de ataques — IMDSv2 — lleva disponible en AWS desde 2019 y sigue siendo
-opcional.
+The short answer, up front for anyone who won't read on: because
+**CVE-2026-64849 steals credentials, it doesn't take control of the system**. It's
+a confidentiality flaw, and the directive's decision tree treats it as what it is.
+And there's a second uncomfortable detail: the control that neutralises this
+entire class of attack — IMDSv2 — has been available on AWS since 2019 and is still
+optional.
 
-## La cadena {#anatomia}
+## The chain {#anatomia}
 
-MLflow es una plataforma para gestionar experimentos y modelos de machine
-learning. El componente relevante aquí es el **registro de modelos** y, dentro de
-él, los **webhooks**: notificaciones HTTP que MLflow envía a una URL cuando pasa
-algo (un modelo nuevo, un cambio de etapa). Como cualquier sistema de webhooks,
-trae un botón de "probar" que dispara una petición de prueba a la URL configurada.
+MLflow is a platform for managing machine learning experiments and models. The
+relevant component here is the **model registry** and, within it, the
+**webhooks**: HTTP notifications MLflow sends to a URL when something happens (a
+new model, a stage change). Like any webhook system, it comes with a "test" button
+that fires a test request at the configured URL.
 
-### El endpoint sin autenticar {#el-endpoint}
+### The unauthenticated endpoint {#el-endpoint}
 
-El servidor de MLflow (`mlflow server`) **no trae autenticación en la
-configuración por defecto**. Toda la API REST queda abierta a quien pueda
-alcanzar el puerto. Entre esos endpoints está el de prueba de webhooks:
+The MLflow server (`mlflow server`) **has no authentication in its default
+configuration**. The entire REST API is open to anyone who can reach the port.
+Among those endpoints is the webhook test one:
 
 ```
 POST /api/2.0/mlflow/webhooks/{id}/test
 ```
 
-Un atacante sin credenciales puede registrar un webhook y pedir que se pruebe. La
-petición de prueba la hace **el servidor**, no el cliente. Ese es el primer
-ingrediente de cualquier SSRF: una máquina de confianza que hace peticiones de
-red en tu nombre.
+An attacker without credentials can register a webhook and ask for it to be
+tested. The test request is made by **the server**, not the client. That's the
+first ingredient of any SSRF: a trusted machine making network requests on your
+behalf.
 
-### El bypass de la validación {#el-bypass}
+### The validation bypass {#el-bypass}
 
-MLflow no ignoraba el problema. En la versión 3.10.0 se añadió una función,
-`_validate_webhook_url`, precisamente para impedir que los webhooks apuntaran a
-destinos internos. El fallo es cómo valida:
+MLflow wasn't ignoring the problem. Version 3.10.0 added a function,
+`_validate_webhook_url`, precisely to stop webhooks from pointing at internal
+destinations. The flaw is in how it validates:
 
-- Comprueba el **nombre de host** de la URL, no la **dirección IP** a la que
-  resuelve.
-- La sesión HTTP que envía la petición **sigue las redirecciones** (un `302`) sin
-  volver a validar el destino.
-- El endpoint `/test` **devuelve el cuerpo de la respuesta** al que llamó.
+- It checks the URL's **host name**, not the **IP address** it resolves to.
+- The HTTP session that sends the request **follows redirects** (a `302`) without
+  re-validating the destination.
+- The `/test` endpoint **returns the response body** to the caller.
 
-Con esas tres piezas, la cadena es directa. El atacante registra un webhook que
-apunta a un dominio propio con HTTPS — pasa la validación —, y ese dominio
-responde con un `302` que redirige a `http://169.254.169.254/...`. MLflow sigue la
-redirección, recibe la respuesta del servicio interno y **la refleja de vuelta**.
-Es un SSRF de lectura completa, no a ciegas.
+With those three pieces, the chain is straightforward. The attacker registers a
+webhook pointing at a domain they own over HTTPS — it passes validation — and that
+domain responds with a `302` redirecting to `http://169.254.169.254/...`. MLflow
+follows the redirect, receives the internal service's response and **reflects it
+back**. It's a full-read SSRF, not a blind one.
 
-Hay una segunda vía por **DNS rebinding**: como la IP se resuelve una vez al
-validar y otra al conectar, existe una ventana en la que el mismo nombre puede
-apuntar primero a una IP pública y luego a una interna. El resultado es el mismo.
+There's a second route via **DNS rebinding**: since the IP is resolved once when
+validating and again when connecting, there's a window in which the same name can
+point first to a public IP and then to an internal one. The result is the same.
 
-### El objetivo: 169.254.169.254 {#el-objetivo}
+### The target: 169.254.169.254 {#el-objetivo}
 
 <figure>
-<svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de la cadena: el atacante llama al endpoint de prueba de webhooks; el servidor de MLflow sigue una redirección al endpoint de metadatos en 169.254.169.254 y devuelve al atacante las credenciales de la instancia">
+<svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chain diagram: the attacker calls the webhook test endpoint; the MLflow server follows a redirect to the metadata endpoint at 169.254.169.254 and returns the instance's credentials to the attacker">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#5E5D59"/>
@@ -120,131 +119,131 @@ apuntar primero a una IP pública y luego a una interna. El resultado es el mism
   </defs>
   <g font-family="'Instrument Sans', sans-serif" font-size="12" fill="#141413">
     <rect x="20" y="112" width="150" height="56" rx="3" fill="none" stroke="#C9C6BA"/>
-    <text x="95" y="136" text-anchor="middle">Atacante</text>
-    <text x="95" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">sin credenciales</text>
+    <text x="95" y="136" text-anchor="middle">Attacker</text>
+    <text x="95" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">no credentials</text>
 
     <rect x="330" y="112" width="170" height="56" rx="3" fill="none" stroke="#B5532F" stroke-width="1.5"/>
-    <text x="415" y="136" text-anchor="middle">Servidor MLflow</text>
-    <text x="415" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">rol de instancia asignado</text>
+    <text x="415" y="136" text-anchor="middle">MLflow server</text>
+    <text x="415" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">instance role attached</text>
 
     <rect x="690" y="112" width="190" height="56" rx="3" fill="none" stroke="#C9C6BA"/>
     <text x="785" y="132" text-anchor="middle">169.254.169.254</text>
-    <text x="785" y="149" text-anchor="middle" font-size="10" fill="#5E5D59">endpoint de metadatos</text>
+    <text x="785" y="149" text-anchor="middle" font-size="10" fill="#5E5D59">metadata endpoint</text>
   </g>
   <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#3D3D3A">
     <line x1="170" y1="130" x2="326" y2="130" stroke="#5E5D59" marker-end="url(#ar)"/>
     <text x="248" y="122" text-anchor="middle">1 · POST /webhooks/{id}/test</text>
 
     <line x1="500" y1="130" x2="686" y2="130" stroke="#5E5D59" marker-end="url(#ar)"/>
-    <text x="593" y="122" text-anchor="middle">2 · sigue el 302</text>
+    <text x="593" y="122" text-anchor="middle">2 · follows the 302</text>
 
     <line x1="686" y1="150" x2="500" y2="150" stroke="#5E5D59" marker-end="url(#ar)"/>
-    <text x="593" y="166" text-anchor="middle">3 · credenciales STS</text>
+    <text x="593" y="166" text-anchor="middle">3 · STS credentials</text>
 
     <line x1="326" y1="150" x2="170" y2="150" stroke="#5E5D59" marker-end="url(#ar)"/>
-    <text x="248" y="166" text-anchor="middle">4 · cuerpo reflejado</text>
+    <text x="248" y="166" text-anchor="middle">4 · body reflected</text>
   </g>
   <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5E5D59">
-    <text x="20" y="210">CVE-2026-64849 · CWE-918 · SSRF DE LECTURA COMPLETA · SIN AUTENTICAR</text>
+    <text x="20" y="210">CVE-2026-64849 · CWE-918 · FULL-READ SSRF · UNAUTHENTICATED</text>
   </g>
 </svg>
-<figcaption>La petición de prueba la emite el servidor de MLflow, que tiene el rol de instancia. El endpoint <code>/test</code> devuelve el cuerpo, así que las credenciales del paso 3 llegan al atacante en el paso 4.</figcaption>
+<figcaption>The test request is issued by the MLflow server, which holds the instance role. The <code>/test</code> endpoint returns the body, so the credentials from step 3 reach the attacker in step 4.</figcaption>
 </figure>
 
-El SSRF, por sí solo, deja leer servicios internos: un panel sin exponer, una
-base de datos con API HTTP, otro microservicio. Molesto, pero acotado. Lo que
-convierte este fallo en un 9.3 es que en una instancia en la nube hay un destino
-interno que casi siempre está y casi siempre da mucho: el **endpoint de
-metadatos**.
+The SSRF on its own lets you read internal services: an unexposed dashboard, a
+database with an HTTP API, another microservice. Annoying, but contained. What
+turns this flaw into a 9.3 is that on a cloud instance there's an internal
+destination that is almost always there and almost always pays off: the **metadata
+endpoint**.
 
-## Por qué el endpoint de metadatos es el premio {#por-que-imds}
+## Why the metadata endpoint is the prize {#por-que-imds}
 
-Toda instancia de AWS EC2 puede consultar `http://169.254.169.254/` para saber
-cosas de sí misma. Si la instancia tiene un **rol de IAM asignado**, ese endpoint
-entrega además **credenciales temporales** (`AccessKeyId`, `SecretAccessKey`,
-`Token`) con los permisos del rol. GCP y Azure tienen su equivalente
-(`metadata.google.internal`, el IMDS de Azure) con la misma idea.
+Every AWS EC2 instance can query `http://169.254.169.254/` to learn things about
+itself. If the instance has an **IAM role attached**, that endpoint also hands out
+**temporary credentials** (`AccessKeyId`, `SecretAccessKey`, `Token`) with the
+role's permissions. GCP and Azure have their equivalent
+(`metadata.google.internal`, Azure's IMDS) built on the same idea.
 
-Ese diseño es cómodo: la aplicación no guarda claves, las pide cuando las
-necesita y rotan solas. El problema es que **cualquier cosa que pueda hacer una
-petición HTTP desde la instancia puede pedirlas también** — y un SSRF es
-exactamente eso.
+That design is convenient: the application doesn't store keys, it asks for them
+when it needs them and they rotate on their own. The problem is that **anything
+that can make an HTTP request from the instance can ask for them too** — and an
+SSRF is exactly that.
 
-AWS publicó **IMDSv2** en 2019 para cerrar esta vía. Cambia el protocolo de
-acceso a los metadatos:
+AWS released **IMDSv2** in 2019 to close this route. It changes the protocol for
+accessing metadata:
 
 | | IMDSv1 | IMDSv2 |
 |---|---|---|
-| Obtener credenciales | un `GET` | primero un `PUT` para pedir un token, luego el `GET` con la cabecera `X-aws-ec2-metadata-token` |
-| Salto de red | sin límite | `HttpPutResponseHopLimit` (1 por defecto en instancias nuevas) |
-| Resistencia a SSRF | ninguna | alta |
+| Getting credentials | one `GET` | first a `PUT` to request a token, then the `GET` with the `X-aws-ec2-metadata-token` header |
+| Network hops | unlimited | `HttpPutResponseHopLimit` (1 by default on new instances) |
+| SSRF resistance | none | high |
 
-La mayoría de los SSRF solo permiten `GET` y no dejan poner cabeceras
-arbitrarias. Contra IMDSv2 eso no basta: sin el `PUT` previo y sin la cabecera del
-token, la petición se rechaza. **IMDSv2 no arregla el SSRF de MLflow, pero hace
-que no llegue a las credenciales.**
+Most SSRFs only allow `GET` and don't let you set arbitrary headers. Against
+IMDSv2 that isn't enough: without the preceding `PUT` and without the token header,
+the request is rejected. **IMDSv2 doesn't fix the MLflow SSRF, but it stops it
+reaching the credentials.**
 
-El matiz que lo mantiene vivo en 2026: IMDSv2 sigue siendo **opt-in**. Si
-`HttpTokens` no está en `required`, IMDSv1 sigue respondiendo, y muchas
-instancias antiguas lo tienen activo por compatibilidad.
+The nuance that keeps it alive in 2026: IMDSv2 is still **opt-in**. If
+`HttpTokens` isn't set to `required`, IMDSv1 keeps answering, and many older
+instances have it enabled for compatibility.
 
-## El 9.3 y el plazo {#el-numero-y-el-plazo}
+## The 9.3 and the deadline {#el-numero-y-el-plazo}
 
-### El vector, campo a campo {#el-vector}
+### The vector, field by field {#el-vector}
 
-El vector CVSS 3.1 publicado es:
+The published CVSS 3.1 vector is:
 
 ```
 AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N
 ```
 
-| Campo | Valor | Lectura |
+| Field | Value | Reading |
 |---|---|---|
-| AV — vector de ataque | N (red) | alcanzable por red |
-| AC — complejidad | L (baja) | no hace falta ganar una carrera ni condiciones raras |
-| PR — privilegios | N (ninguno) | sin autenticar |
-| UI — interacción | N (ninguna) | nadie tiene que hacer clic |
-| S — alcance | C (cambiado) | salta de MLflow a otro sistema (el endpoint de metadatos) |
-| **C — confidencialidad** | **H (alta)** | lee credenciales |
-| **I — integridad** | **L (baja)** | apenas modifica nada |
-| **A — disponibilidad** | **N (ninguna)** | no tira el servicio |
+| AV — attack vector | N (network) | reachable over the network |
+| AC — complexity | L (low) | no race to win or unusual conditions needed |
+| PR — privileges | N (none) | unauthenticated |
+| UI — interaction | N (none) | nobody has to click |
+| S — scope | C (changed) | jumps from MLflow to another system (the metadata endpoint) |
+| **C — confidentiality** | **H (high)** | reads credentials |
+| **I — integrity** | **L (low)** | barely modifies anything |
+| **A — availability** | **N (none)** | doesn't take the service down |
 
-El 9.3 sale de las cuatro primeras casillas más el cambio de alcance. Pero mira
-las tres últimas: **el impacto es de lectura**. Como ya vimos en [el análisis de
+The 9.3 comes from the first four fields plus the scope change. But look at the
+last three: **the impact is read-only**. As we saw in [the analysis of
 CVE-2026-56164]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}),
-un número redondo resume mal un fallo. Aquí el 9.3 dice "crítico" y tiene razón;
-lo que no dice es que "crítico" aquí significa *te roban las llaves*, no *te
-ejecutan código*.
+a round number is a poor summary of a flaw. Here the 9.3 says "critical" and it's
+right; what it doesn't say is that "critical" here means *they steal your keys*,
+not *they execute code on you*.
 
-### Catorce días, no tres {#el-plazo}
+### Fourteen days, not three {#el-plazo}
 
-CISA no puntúa con CVSS para fijar plazos. Desde **BOD 26-04** usa un árbol de
-decisión con cuatro señales: exposición pública, presencia en el KEV,
-automatización e impacto técnico. Del cruce salen escalones muy separados, desde
-"la próxima ventana de mantenimiento" hasta **tres días** para el peor caso.
+CISA doesn't use CVSS scores to set deadlines. Since **BOD 26-04** it uses a
+decision tree with four signals: public exposure, presence in KEV, automation and
+technical impact. The combination produces widely spaced tiers, from "the next
+maintenance window" down to **three days** for the worst case.
 
-CVE-2026-64849 marca tres de las cuatro casillas sin discusión: es **alcanzable
-desde Internet** (por eso lo escanean), está **en el KEV** y es **automatizable**
-(una petición, sin sesión, metible en un escáner). La que falla es la cuarta. El
-tramo de tres días exige **impacto técnico total** — control del sistema —, y
-esto es divulgación de credenciales: impacto **parcial**. Por eso cae en el
-escalón de 14 días.
+CVE-2026-64849 ticks three of the four boxes without argument: it's **reachable
+from the internet** (that's why it's being scanned), it's **in KEV** and it's
+**automatable** (one request, no session, drops straight into a scanner). The
+fourth is where it falls short. The three-day tier requires **total technical
+impact** — control of the system — and this is credential disclosure: **partial**
+impact. That's why it lands in the 14-day tier.
 
-Y el plazo real lo confirma. La entrada del catálogo:
+And the actual deadline confirms it. The catalogue entry:
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
 | `dateAdded` | 2026-08-19 |
 | `dueDate` | 2026-09-02 |
-| Diferencia | **14 días** |
+| Difference | **14 days** |
 
-No es que CISA se lo tomara con calma. Es que el marco, aplicado a este fallo,
-da 14. El plazo es coherente con lo que el fallo hace, ni duro ni blando —
-exactamente el comportamiento que esperábamos de la directiva.
+It's not that CISA was taking it easy. It's that the framework, applied to this
+flaw, gives 14. The deadline is consistent with what the flaw does, neither harsh
+nor soft — exactly the behaviour we expected from the directive.
 
-### Cómo sacarlo tú mismo {#reproducir}
+### How to pull it yourself {#reproducir}
 
-El catálogo es un JSON público. La entrada de esta CVE se saca en una línea:
+The catalogue is a public JSON file. This CVE's entry comes out in one line:
 
 ```bash
 curl -s https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json \
@@ -253,7 +252,7 @@ curl -s https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabi
          producto: .product, accion: .requiredAction}'
 ```
 
-Y el plazo en días, con el mismo patrón del artículo del KEV:
+And the deadline in days, with the same pattern as the KEV article:
 
 ```python
 import datetime
@@ -262,94 +261,93 @@ due   = datetime.date(2026, 9, 2)
 print((due - added).days)   # 14
 ```
 
-Todo lo que sigue sobre el árbol de decisión es interpretación mía sobre datos
-públicos; el plazo, en cambio, es un dato que puedes recalcular ahora mismo.
+Everything below about the decision tree is my own interpretation of public data;
+the deadline, on the other hand, is a figure you can recalculate right now.
 
-## Qué se puede detectar {#deteccion}
+## What can be detected {#deteccion}
 
-Suponiendo que ya tengas una instancia de MLflow expuesta y quieras saber si la
-han tocado, en orden de fiabilidad:
+Assuming you already have an exposed MLflow instance and want to know whether it's
+been touched, in order of reliability:
 
-1. **Conexión saliente de la instancia a `169.254.169.254`.** Desde el proceso de
-   una aplicación web esto no debería pasar casi nunca: quien habla con el
-   endpoint de metadatos es el SDK de AWS, no el servidor web atendiendo una
-   petición. Un acceso al endpoint **justo después** de un `POST` entrante a
-   `/api/2.0/mlflow/webhooks/{id}/test` es la señal más limpia. Necesitas
-   netflow o registro de conexiones del host.
-2. **Creación de webhooks y llamadas a `/test` desde origen no autenticado o
-   externo**, en el log de acceso del proxy inverso o en el propio log de MLflow.
-3. **El pico de escaneo no dirigido tras el 17 de agosto.** Si guardas logs de
-   esa semana, el patrón de peticiones a rutas de la API de webhooks desde muchas
-   IPs distintas es visible a posteriori.
+1. **Outbound connection from the instance to `169.254.169.254`.** From a web
+   application's process this should almost never happen: what talks to the
+   metadata endpoint is the AWS SDK, not the web server handling a request. A hit
+   on the endpoint **right after** an inbound `POST` to
+   `/api/2.0/mlflow/webhooks/{id}/test` is the cleanest signal. You need netflow
+   or host connection logging.
+2. **Webhook creation and calls to `/test` from an unauthenticated or external
+   source**, in the reverse proxy's access log or in MLflow's own log.
+3. **The spike in untargeted scanning after 17 August.** If you keep logs from that
+   week, the pattern of requests to webhook API paths from many different IPs is
+   visible after the fact.
 
-El aviso honesto, en la línea de [las reglas del artículo de
-passkeys]({{ '/research/la-passkey-sincronizada-no-vive-en-el-tpm/' | relative_url }}):
-MLflow por defecto **registra poco**. Sin un proxy inverso delante que guarde el
-log de acceso, o sin instrumentar el host, es probable que solo te quede el
-netflow del paso 1. Estas ideas están razonadas desde la mecánica del fallo, no
-validadas contra telemetría real de un ataque.
+The honest caveat, in line with [the rules in the passkeys
+article]({{ '/research/la-passkey-sincronizada-no-vive-en-el-tpm/' | relative_url }}):
+MLflow **logs very little** by default. Without a reverse proxy in front keeping
+the access log, or without instrumenting the host, you'll probably only be left
+with the netflow from step 1. These ideas are reasoned from the mechanics of the
+flaw, not validated against real telemetry from an attack.
 
-## Qué se puede hacer {#mitigacion}
+## What can be done {#mitigacion}
 
-En orden de lo que más tapa a lo que menos:
+In order from what covers the most to what covers the least:
 
-1. **No exponer MLflow a Internet.** No trae autenticación por defecto. Detrás de
-   una VPN o de un proxy con autenticación, y sin cara pública, este CVE deja de
-   importar.
-2. **`HttpTokens=required` en todas las instancias**, con `HttpEndpoint=enabled` y
-   `HttpPutResponseHopLimit=1`. Esto neutraliza la **clase entera**: el próximo
-   SSRF en la próxima herramienta tampoco llegará a las credenciales.
-3. **Filtrado de egress** hacia `169.254.169.254` y el rango link-local desde
-   cargas que no necesitan hablar con los metadatos.
-4. **Actualizar a MLflow 3.15.0** (la corrección llegó en el PR #24258). Esto
-   tapa *este* fallo. No tapa el siguiente.
+1. **Don't expose MLflow to the internet.** It has no authentication by default.
+   Behind a VPN or an authenticating proxy, with no public face, this CVE stops
+   mattering.
+2. **`HttpTokens=required` on every instance**, with `HttpEndpoint=enabled` and
+   `HttpPutResponseHopLimit=1`. This neutralises the **entire class**: the next
+   SSRF in the next tool won't reach the credentials either.
+3. **Egress filtering** to `169.254.169.254` and the link-local range from
+   workloads that don't need to talk to the metadata service.
+4. **Upgrade to MLflow 3.15.0** (the fix landed in PR #24258). This closes *this*
+   flaw. It doesn't close the next one.
 
-El orden no es casual. Subir de versión es lo que primero pide todo el mundo y lo
-que menos protege a medio plazo: es un parche de un síntoma. Los puntos 1 y 2 son
-de arquitectura y valen para el CVE que aún no se ha publicado.
+The order isn't accidental. Upgrading is what everyone asks for first and what
+protects least in the medium term: it patches a symptom. Points 1 and 2 are
+architectural and hold for the CVE that hasn't been published yet.
 
-## Conclusiones {#conclusiones}
+## Conclusions {#conclusiones}
 
-1. **CVE-2026-64849 es un fallo de confidencialidad.** El 9.3 es correcto, pero
-   el impacto real es robo de credenciales temporales, no ejecución de código.
-   El vector lo dice: `C:H / I:L / A:N`.
-2. **El plazo de 14 días es coherente, no blando.** El tramo de tres días de
-   BOD 26-04 exige impacto total; divulgación de credenciales es parcial. El
-   marco, aplicado bien, da 14.
-3. **La urgencia la marca "expuesto y automatizable".** Lo escanearon a las horas,
-   antes de entrar en el KEV — el mismo patrón que se observa desde un honeypot.
-   Eso no depende de la puntuación.
-4. **El control que importa es viejo.** IMDSv2 lleva desde 2019 cerrando esta vía
-   y sigue siendo opcional. Cada SSRF que llega a las credenciales lo hace sobre
-   una instancia con IMDSv1 todavía activo.
-5. **Actualizar es lo último de la lista útil, no lo primero.** Tapa este CVE;
-   no tapa la clase.
+1. **CVE-2026-64849 is a confidentiality flaw.** The 9.3 is correct, but the real
+   impact is theft of temporary credentials, not code execution. The vector says
+   so: `C:H / I:L / A:N`.
+2. **The 14-day deadline is consistent, not soft.** BOD 26-04's three-day tier
+   requires total impact; credential disclosure is partial. The framework, applied
+   properly, gives 14.
+3. **Urgency is set by "exposed and automatable".** It was being scanned within
+   hours, before it entered KEV — the same pattern you see from a honeypot. That
+   doesn't depend on the score.
+4. **The control that matters is old.** IMDSv2 has been closing this route since
+   2019 and is still optional. Every SSRF that reaches the credentials does so on
+   an instance with IMDSv1 still enabled.
+5. **Upgrading is the last item on the useful list, not the first.** It closes this
+   CVE; it doesn't close the class.
 
-## Limitaciones {#limitaciones}
+## Limitations {#limitaciones}
 
-- **Es un análisis de fuentes públicas**: el aviso de seguridad (GHSA-7gwp-5pfp-969j),
-  la entrada del KEV y los informes de terceros. No he reproducido el ataque ni
-  lo he lanzado contra ningún objetivo, y este artículo no contiene una cadena
-  accionable para hacerlo.
-- **La lectura del árbol de decisión de BOD 26-04 es interpretación mía.** CISA no
-  publica qué combinación de señales aplicó a cada entrada del catálogo; deduzco
-  el escalón de 14 días a partir del plazo real y de la definición de los tramos.
-- **El plazo es una foto.** `dateAdded` y `dueDate` son del catálogo tal como
-  estaba a principios de septiembre de 2026; las entradas del KEV se pueden
-  revisar.
-- **"MLflow no tiene auth por defecto" y "muchas instancias usan IMDSv1" son
-  afirmaciones del estado habitual del producto y del parque de EC2**, no una
-  medición propia sobre un conjunto concreto de sistemas.
+- **This is an analysis of public sources**: the security advisory
+  (GHSA-7gwp-5pfp-969j), the KEV entry and third-party reports. I haven't
+  reproduced the attack or launched it against any target, and this article
+  doesn't contain an actionable chain for doing so.
+- **The reading of the BOD 26-04 decision tree is my own interpretation.** CISA
+  doesn't publish which combination of signals it applied to each catalogue entry;
+  I infer the 14-day tier from the actual deadline and the definition of the tiers.
+- **The deadline is a snapshot.** `dateAdded` and `dueDate` are from the catalogue
+  as it stood in early September 2026; KEV entries can be revised.
+- **"MLflow has no auth by default" and "many instances use IMDSv1" are statements
+  about the usual state of the product and of the EC2 estate**, not my own
+  measurement of a specific set of systems.
 
-## Referencias {#referencias}
+## References {#referencias}
 
 <ol class="refs">
-<li><a href="https://github.com/advisories/GHSA-7gwp-5pfp-969j">Unauthenticated full-read SSRF in webhook delivery (CVE-2026-64849)</a>. GitHub Advisory Database, con el vector CVSS, las versiones afectadas y el mecanismo del bypass.</li>
-<li><a href="https://www.cisa.gov/news-events/alerts/2026/08/19/cisa-adds-one-known-exploited-vulnerability-catalog">CISA Adds One Known Exploited Vulnerability to Catalog</a>. CISA, 19 de agosto de 2026.</li>
-<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities Catalog</a>. CISA. Entrada de CVE-2026-64849: <code>dateAdded</code> 2026-08-19, <code>dueDate</code> 2026-09-02.</li>
-<li><a href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk">BOD 26-04 — Prioritizing Security Updates Based on Risk</a> y su <a href="https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk">guía de implementación</a>. CISA, con la tabla de escalones de plazo.</li>
-<li><a href="https://github.com/mlflow/mlflow/pull/24258">Fix DNS-rebinding SSRF bypass in webhook delivery</a>. mlflow/mlflow PR #24258, incluido en la versión 3.15.0.</li>
-<li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html">Use IMDSv2</a>. AWS EC2 User Guide, sobre <code>HttpTokens</code>, la cabecera de token y el <code>HttpPutResponseHopLimit</code>.</li>
-<li><a href="https://thehackernews.com/2026/08/attackers-exploit-mlflow-ssrf-flaw-to.html">Attackers Exploit MLflow SSRF Flaw to Steal Cloud Credentials and Secrets</a>. The Hacker News, con la cronología de escaneo de watchTowr y VulnCheck.</li>
+<li><a href="https://github.com/advisories/GHSA-7gwp-5pfp-969j">Unauthenticated full-read SSRF in webhook delivery (CVE-2026-64849)</a>. GitHub Advisory Database, with the CVSS vector, the affected versions and the bypass mechanism.</li>
+<li><a href="https://www.cisa.gov/news-events/alerts/2026/08/19/cisa-adds-one-known-exploited-vulnerability-catalog">CISA Adds One Known Exploited Vulnerability to Catalog</a>. CISA, 19 August 2026.</li>
+<li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities Catalog</a>. CISA. Entry for CVE-2026-64849: <code>dateAdded</code> 2026-08-19, <code>dueDate</code> 2026-09-02.</li>
+<li><a href="https://www.cisa.gov/news-events/directives/bod-26-04-prioritizing-security-updates-based-risk">BOD 26-04 — Prioritizing Security Updates Based on Risk</a> and its <a href="https://www.cisa.gov/news-events/directives/bod-26-04-implementation-guidance-prioritizing-security-updates-based-risk">implementation guidance</a>. CISA, with the table of deadline tiers.</li>
+<li><a href="https://github.com/mlflow/mlflow/pull/24258">Fix DNS-rebinding SSRF bypass in webhook delivery</a>. mlflow/mlflow PR #24258, included in version 3.15.0.</li>
+<li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html">Use IMDSv2</a>. AWS EC2 User Guide, on <code>HttpTokens</code>, the token header and <code>HttpPutResponseHopLimit</code>.</li>
+<li><a href="https://thehackernews.com/2026/08/attackers-exploit-mlflow-ssrf-flaw-to.html">Attackers Exploit MLflow SSRF Flaw to Steal Cloud Credentials and Secrets</a>. The Hacker News, with the scanning timeline from watchTowr and VulnCheck.</li>
 <li><a href="https://www.securityweek.com/mlflow-vulnerability-exploited-for-cloud-credential-theft/">MLflow Vulnerability Exploited for Cloud Credential Theft</a>. SecurityWeek.</li>
 </ol>
