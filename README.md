@@ -1,8 +1,18 @@
 # fraydgarcia.github.io
 
-Página personal y portfolio: administración de sistemas orientada a Blue Team / SOC: detección y
-análisis de logs. Proyectos, investigación propia y formación en curso.
+Personal site and portfolio of Fray García: offensive security research on cloud and AI, written up
+with the detection that catches it (*offense-informed detection*). One writeup a month: the attack,
+then what it leaves in the logs.
 
-**En vivo:** https://fraydgarcia.github.io/
+**Live:** https://fraydgarcia.github.io/
 
-Página estática, sin dependencias externas. Se actualiza a mano editando `index.html`.
+Built with Jekyll on GitHub Pages. Editorial theme with free fonts only (Instrument Sans,
+Source Serif 4, JetBrains Mono, all SIL OFL via Google Fonts).
+
+- `index.html` — front page
+- `research/` — article index; articles live in `_posts/` and use `_layouts/research.html`
+- `about/` — about and portfolio
+- `assets/css/main.css` — the whole theme
+
+Articles are written in Spanish for now (`lang: es` by default in `_config.yml`); set `lang: en`
+in the front matter of a translated article to drop the Spanish notice.

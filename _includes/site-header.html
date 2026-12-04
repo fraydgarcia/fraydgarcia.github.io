@@ -1,0 +1,13 @@
+<header class="site-header">
+  <nav class="site-nav site-nav--left" aria-label="Sections">
+    <a class="pill{% if page.url contains '/research' %} is-current{% endif %}" href="{{ '/research/' | relative_url }}">Research</a>
+    <a class="pill{% if page.url contains '/about' %} is-current{% endif %}" href="{{ '/about/' | relative_url }}">About</a>
+  </nav>
+  <a class="brand" href="{{ '/' | relative_url }}" aria-label="Fray García, home">
+    {% include cloud.svg %}<span>Fray García</span>
+  </a>
+  <nav class="site-nav site-nav--right" aria-label="Elsewhere">
+    <a class="pill" href="https://github.com/fraydgarcia">GitHub</a>
+    <a class="pill pill--solid" href="{{ '/about/#contact' | relative_url }}">Contact</a>
+  </nav>
+</header>

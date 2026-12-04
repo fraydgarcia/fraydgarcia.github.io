@@ -1,0 +1,20 @@
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      <a class="brand brand--footer" href="{{ '/' | relative_url }}">{% include cloud.svg %}<span>Fray García</span></a>
+      <p>Offensive security research on cloud and AI, written up with the detection that catches it.</p>
+    </div>
+    <ul class="site-footer__links">
+      <li><a href="{{ '/research/' | relative_url }}">Research</a></li>
+      <li><a href="{{ '/about/' | relative_url }}">About &amp; portfolio</a></li>
+      <li><a href="https://github.com/fraydgarcia/detection-rules">Detection rules</a></li>
+      <li><a href="https://github.com/fraydgarcia">GitHub</a></li>
+      <li><a href="https://linkedin.com/in/fraineltomas">LinkedIn</a></li>
+      <li><a href="mailto:fraydgarcia@proton.me">Email</a></li>
+    </ul>
+  </div>
+  <div class="site-footer__base">
+    <span>&copy; {{ site.time | date: "%Y" }} Fray García · Lanzarote, Spain</span>
+    <a href="https://github.com/fraydgarcia/fraydgarcia.github.io">Source</a>
+  </div>
+</footer>

@@ -98,31 +98,31 @@ Juntas las piezas, la comparación queda así:
 
 <figure class="diagrama">
 <svg viewBox="0 0 680 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujo del bypass: contraseña larga, sal prestada, crypt de musl falla y devuelve asterisco, que coincide con el asterisco de shadow">
-  <rect x="2" y="20" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DADCDE"/>
-  <text x="77" y="44" text-anchor="middle" font-family="'Inter',sans-serif" font-size="12.5" fill="#0A0A0A">contraseña de</text>
-  <text x="77" y="62" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#6B5D40">257–1024 bytes</text>
-  <line x1="152" y1="48" x2="196" y2="48" stroke="#6B5D40" stroke-width="1.5"/>
-  <polygon points="196,44 204,48 196,52" fill="#6B5D40"/>
-  <rect x="206" y="20" width="200" height="56" rx="6" fill="#EBEEF1" stroke="#6B5D40"/>
-  <text x="306" y="42" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#0A0A0A">crypt(clave, sal $6$)</text>
-  <text x="306" y="62" text-anchor="middle" font-family="'Inter',sans-serif" font-size="11" fill="#6F7376">sal prestada de otra cuenta</text>
-  <line x1="406" y1="48" x2="450" y2="48" stroke="#6B5D40" stroke-width="1.5"/>
-  <polygon points="450,44 458,48 450,52" fill="#6B5D40"/>
-  <rect x="460" y="20" width="216" height="56" rx="6" fill="#FFFFFF" stroke="#DADCDE"/>
-  <text x="568" y="42" text-anchor="middle" font-family="'Inter',sans-serif" font-size="12.5" fill="#0A0A0A">musl: clave &gt; 256 → falla</text>
-  <text x="568" y="62" text-anchor="middle" font-family="'Inter',sans-serif" font-size="11" fill="#6F7376">y devuelve</text>
-  <text x="626" y="63" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="700" fill="#6B5D40">"*"</text>
-  <line x1="568" y1="76" x2="568" y2="112" stroke="#6B5D40" stroke-width="1.5"/>
-  <polygon points="564,112 568,120 572,112" fill="#6B5D40"/>
-  <rect x="206" y="122" width="470" height="56" rx="6" fill="#6B5D40"/>
+  <rect x="2" y="20" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
+  <text x="77" y="44" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">contraseña de</text>
+  <text x="77" y="62" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#B5532F">257–1024 bytes</text>
+  <line x1="152" y1="48" x2="196" y2="48" stroke="#B5532F" stroke-width="1.5"/>
+  <polygon points="196,44 204,48 196,52" fill="#B5532F"/>
+  <rect x="206" y="20" width="200" height="56" rx="6" fill="#F0EEE6" stroke="#B5532F"/>
+  <text x="306" y="42" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#141413">crypt(clave, sal $6$)</text>
+  <text x="306" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">sal prestada de otra cuenta</text>
+  <line x1="406" y1="48" x2="450" y2="48" stroke="#B5532F" stroke-width="1.5"/>
+  <polygon points="450,44 458,48 450,52" fill="#B5532F"/>
+  <rect x="460" y="20" width="216" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
+  <text x="568" y="42" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">musl: clave &gt; 256 → falla</text>
+  <text x="568" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">y devuelve</text>
+  <text x="626" y="63" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="700" fill="#B5532F">"*"</text>
+  <line x1="568" y1="76" x2="568" y2="112" stroke="#B5532F" stroke-width="1.5"/>
+  <polygon points="564,112 568,120 572,112" fill="#B5532F"/>
+  <rect x="206" y="122" width="470" height="56" rx="6" fill="#B5532F"/>
   <text x="441" y="146" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="13" fill="#FFFFFF">strcmp("*", "*") == 0</text>
-  <text x="441" y="166" text-anchor="middle" font-family="'Inter',sans-serif" font-size="11.5" fill="#FFFFFF">el resultado del error coincide con el campo de shadow</text>
-  <rect x="2" y="122" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DADCDE"/>
-  <text x="77" y="146" text-anchor="middle" font-family="'Inter',sans-serif" font-size="12.5" fill="#0A0A0A">/etc/shadow</text>
-  <text x="77" y="164" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#6B5D40">alpine:*:…</text>
-  <line x1="152" y1="150" x2="204" y2="150" stroke="#6B5D40" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <text x="2" y="208" font-family="'Inter',sans-serif" font-size="12.5" fill="#5C6166">glibc devuelve NULL al fallar y la comparación no llega a hacerse:</text>
-  <text x="2" y="226" font-family="'Inter',sans-serif" font-size="12.5" fill="#5C6166">por eso Debian, Ubuntu o RHEL no están afectados.</text>
+  <text x="441" y="166" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11.5" fill="#FFFFFF">el resultado del error coincide con el campo de shadow</text>
+  <rect x="2" y="122" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
+  <text x="77" y="146" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">/etc/shadow</text>
+  <text x="77" y="164" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#B5532F">alpine:*:…</text>
+  <line x1="152" y1="150" x2="204" y2="150" stroke="#B5532F" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="2" y="208" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">glibc devuelve NULL al fallar y la comparación no llega a hacerse:</text>
+  <text x="2" y="226" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">por eso Debian, Ubuntu o RHEL no están afectados.</text>
 </svg>
 <figcaption>El mismo carácter significa dos cosas: en <code>shadow</code>, «esta cuenta no tiene contraseña»; en la salida de <code>crypt()</code> de musl, «he fallado». sshd los compara y salen iguales.</figcaption>
 </figure>
