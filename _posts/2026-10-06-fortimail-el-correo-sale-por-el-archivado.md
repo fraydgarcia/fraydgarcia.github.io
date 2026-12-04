@@ -1,180 +1,178 @@
 ---
 layout: research
-title: "FortiMail: el correo sale por el archivado"
+title: "FortiMail: the mail leaves through the archive"
 date: 2026-10-06
+lang: en
 author: "Fray García"
-image: "/assets/img/og/fortimail-archivado.png"
-lead: "CVE-2026-104286 es un path traversal sin autenticar en el portal IBE de FortiMail, explotado antes de que hubiera parche. La parte llamativa es la persistencia con ld.so.preload. La parte útil para detectar es otra: una línea de log en la que el atacante da de alta una cuenta de archivado que manda el correo a su servidor."
-description: "Análisis defensivo de CVE-2026-104286 en FortiMail: qué es el portal IBE, la cadena de explotación según los indicadores de Fortinet, cuatro reglas Sigma construidas sobre las líneas de log publicadas y por qué la mitigación recomendada choca con para qué sirve el producto."
+image: "/assets/img/og/fortimail-el-correo-sale-por-el-archivado.png"
+lead: "CVE-2026-104286 is an unauthenticated path traversal in FortiMail's IBE portal, exploited before a patch existed. The eye-catching part is the persistence via ld.so.preload. The part that's useful for detection is something else: a log line in which the attacker sets up an archive account that sends the mail to their server."
+description: "Defensive analysis of CVE-2026-104286 in FortiMail: what the IBE portal is, the exploitation chain according to Fortinet's indicators, four Sigma rules built on the published log lines and why the recommended mitigation clashes with what the product is for."
 stack: "CVE-2026-104286 · FortiMail · CWE-22 · CWE-158 · Sigma · Syslog · CISA KEV"
 toc:
-  - title: "Introducción"
+  - title: "Introduction"
     id: introduccion
-  - title: "El IBE está expuesto por diseño"
+  - title: "IBE is exposed by design"
     id: ibe
-  - title: "El fallo, las versiones y el calendario"
+  - title: "The flaw, the versions and the timeline"
     id: el-fallo
     children:
-      - title: "Versiones afectadas"
+      - title: "Affected versions"
         id: versiones
-      - title: "Tres días"
+      - title: "Three days"
         id: calendario
-  - title: "Qué hace el atacante después"
+  - title: "What the attacker does next"
     id: post-explotacion
-  - title: "Detección"
+  - title: "Detection"
     id: deteccion
     children:
-      - title: "Regla 1 — cuenta de archivado con destino remoto"
+      - title: "Rule 1 — archive account with a remote destination"
         id: regla-archivado
-      - title: "Regla 2 — cron como root sobre /migadmin"
+      - title: "Rule 2 — cron as root on /migadmin"
         id: regla-cron
-      - title: "Regla 3 — excepción Base64 en el descifrador IBE"
+      - title: "Rule 3 — Base64 exception in the IBE decrypter"
         id: regla-ibe
-      - title: "Regla 4 — POST con traversal hacia /ibe"
+      - title: "Rule 4 — POST with traversal to /ibe"
         id: regla-proxy
-      - title: "Indicadores para buscar hacia atrás"
+      - title: "Indicators for a retrospective hunt"
         id: indicadores
-      - title: "Cómo se evaden estas reglas"
+      - title: "How these rules are evaded"
         id: evasion
-  - title: "La mitigación que no encaja con el producto"
+  - title: "The mitigation that doesn't fit the product"
     id: mitigacion
-  - title: "Conclusiones"
+  - title: "Conclusions"
     id: conclusiones
-  - title: "Limitaciones"
+  - title: "Limitations"
     id: limitaciones
-  - title: "Referencias"
+  - title: "References"
     id: referencias
 ---
 
-## Introducción {#introduccion}
+## Introduction {#introduccion}
 
-El 1 de octubre Fortinet publicó **FG-IR-26-175**: un path traversal combinado con un NULL byte
-(CWE-22 y CWE-158) que permite a un atacante sin autenticar **escribir ficheros arbitrarios** en
-FortiMail con una petición HTTP o HTTPS manipulada. CVSS 9.8. El mismo día CISA lo metió en el
-catálogo KEV, porque ya se estaba explotando. Lo encontró el propio equipo de seguridad de producto
-de Fortinet, no un investigador externo, y cuando se publicó no había ninguna versión corregida
-disponible.
+On 1 October Fortinet published **FG-IR-26-175**: a path traversal combined with a NULL byte
+(CWE-22 and CWE-158) that lets an unauthenticated attacker **write arbitrary files** on FortiMail
+with a crafted HTTP or HTTPS request. CVSS 9.8. The same day CISA added it to the KEV catalogue,
+because it was already being exploited. It was found by Fortinet's own product security team, not
+an external researcher, and when it was published there was no fixed version available.
 
-Casi toda la cobertura se ha quedado en la persistencia: binarios troyanizados y un
-`ld.so.preload` que carga una librería maliciosa en cada proceso del appliance. Es lo más
-llamativo, y para quien defiende es lo menos útil, porque casi nadie tiene visibilidad del sistema
-de ficheros de un appliance cerrado.
+Almost all the coverage has focused on the persistence: trojanised binaries and an
+`ld.so.preload` that loads a malicious library into every process on the appliance. It's the most
+eye-catching part, and for defenders it's the least useful, because almost nobody has visibility
+into the file system of a closed appliance.
 
-Lo que sí se puede ver está en el propio aviso. Fortinet publicó las **líneas de log** que deja el
-ataque, y una de ellas cuenta más que todos los ficheros juntos: el atacante da de alta una
-**cuenta de archivado** con destino remoto, apuntando a una de las IP de los indicadores. Es decir,
-usa una función legítima del producto para sacar el correo.
+What can be seen is in the advisory itself. Fortinet published the **log lines** the attack
+leaves behind, and one of them tells you more than all the files put together: the attacker sets up
+an **archive account** with a remote destination, pointing at one of the IPs in the indicators. In
+other words, they use a legitimate product feature to get the mail out.
 
-Este artículo sale de esas líneas: qué significan, cuatro reglas Sigma para detectarlas y por qué
-la mitigación recomendada choca con aquello para lo que existe el IBE.
+This article comes from those lines: what they mean, four Sigma rules to detect them and why the
+recommended mitigation clashes with what IBE exists for.
 
-## El IBE está expuesto por diseño {#ibe}
+## IBE is exposed by design {#ibe}
 
-**IBE** (*Identity-Based Encryption*) es la función de FortiMail para mandar correo cifrado a
-destinatarios externos que no tienen ningún cliente especial. El destinatario recibe un aviso,
-entra en un portal web servido por el propio FortiMail, se registra o se autentica y lee el mensaje
-allí.
+**IBE** (*Identity-Based Encryption*) is FortiMail's feature for sending encrypted mail to external
+recipients who don't have any special client. The recipient gets a notification, logs into a web
+portal served by FortiMail itself, registers or authenticates and reads the message there.
 
-Ese detalle cambia el modelo de amenaza. Un panel de administración puede vivir en una red de
-gestión. **Un portal pensado para que lo usen personas de fuera de la empresa tiene que estar
-publicado en Internet**, porque si no, no sirve. Las organizaciones que lo usan suelen ser las que
-más motivos tienen para cifrar correo: sanidad, banca, despachos, administración.
+That detail changes the threat model. An admin panel can live on a management network. **A portal
+designed to be used by people outside the company has to be published on the internet**, otherwise
+it's useless. The organisations that use it tend to be the ones with the most reason to encrypt
+mail: healthcare, banking, law firms, public administration.
 
-> El IBE no está expuesto por un descuido de configuración. Está expuesto porque es su trabajo.
+> IBE isn't exposed because of a configuration oversight. It's exposed because that's its job.
 
-## El fallo, las versiones y el calendario {#el-fallo}
+## The flaw, the versions and the timeline {#el-fallo}
 
-El fallo está en el manejo de rutas de las peticiones que llegan al IBE. Una secuencia `../` saca
-la escritura del directorio previsto. El NULL byte resuelve el otro problema del atacante: la
-comprobación de la ruta y la escritura en disco no interpretan la cadena igual. La validación corta
-en el `0x00` y da por buena una ruta inocente; la escritura sigue leyendo y llega donde el atacante
-quería.
+The flaw is in the path handling of requests reaching IBE. A `../` sequence takes the write out of
+the intended directory. The NULL byte solves the attacker's other problem: the path check and the
+write to disk don't interpret the string the same way. Validation stops at the `0x00` and accepts an
+innocent-looking path; the write keeps reading and ends up where the attacker wanted.
 
-Fortinet no ha publicado la petición exacta y yo no la he reproducido. Lo que sigue se basa en lo
-que el fabricante sí ha publicado: el componente, el efecto y lo que queda después.
+Fortinet hasn't published the exact request and I haven't reproduced it. What follows is based on
+what the vendor has published: the component, the effect and what's left afterwards.
 
-| Campo | Valor | Lectura |
+| Field | Value | Reading |
 |---|---|---|
-| AV — vector de ataque | N (red) | alcanzable desde Internet, y el IBE está ahí por diseño |
-| AC — complejidad | L (baja) | sin condiciones de carrera ni configuración rara |
-| PR — privilegios | N (ninguno) | sin autenticar |
-| UI — interacción | N (ninguna) | nadie tiene que hacer clic |
-| S — alcance | U (sin cambio) | el impacto se queda en el appliance… sobre el papel |
-| **C / I / A** | **H / H / H** | escritura de ficheros como root: todo |
+| AV — attack vector | N (network) | reachable from the internet, and IBE is there by design |
+| AC — complexity | L (low) | no race conditions or unusual configuration |
+| PR — privileges | N (none) | unauthenticated |
+| UI — interaction | N (none) | nobody has to click |
+| S — scope | U (unchanged) | the impact stays on the appliance… on paper |
+| **C / I / A** | **H / H / H** | file writes as root: everything |
 
-La fila del alcance es la que menos me convence. CVSS puntúa el appliance, pero un gateway de
-correo tiene acceso al correo de toda la organización y, en la mayoría de despliegues, una conexión
-LDAP con el directorio. Ya hablé del [límite del CVSS]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }})
-con otro caso; aquí vuelve a aparecer.
+The scope row is the one I find least convincing. CVSS scores the appliance, but a mail gateway has
+access to the entire organisation's mail and, in most deployments, an LDAP connection to the
+directory. I've already written about [the limits of CVSS]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }})
+with another case; here it comes up again.
 
-### Versiones afectadas {#versiones}
+### Affected versions {#versiones}
 
-| Rama | Vulnerables | Corregida en | Nota |
+| Branch | Vulnerable | Fixed in | Note |
 |---|---|---|---|
 | 8.0 | 8.0.0 – 8.0.1 | 8.0.2 | |
 | 7.6 | 7.6.0 – 7.6.6 | 7.6.7 | |
 | 7.4 | 7.4.0 – 7.4.8 | 7.4.9 | |
-| 7.2 | 7.2.0 – 7.2.9 | — | **sin corrección en la rama**: hay que migrar a 7.4 o superior |
+| 7.2 | 7.2.0 – 7.2.9 | — | **no fix in this branch**: you have to migrate to 7.4 or later |
 
-Los rangos son inclusivos: 7.6.6 y 7.4.8 **son vulnerables**. Lo digo porque he visto resúmenes que
-escriben `< 7.6.6` y dejan fuera justo la última versión afectada de cada rama.
+The ranges are inclusive: 7.6.6 and 7.4.8 **are vulnerable**. I mention it because I've seen
+summaries that write `< 7.6.6` and leave out precisely the last affected version of each branch.
 
-La rama 7.2 merece una línea aparte. No va a recibir parche: la salida es un cambio de rama, que en
-un gateway de correo en producción no se hace en una tarde. Quien esté en 7.2 vive con la
-mitigación más tiempo que nadie.
+The 7.2 branch deserves a line of its own. It won't get a patch: the way out is a branch change,
+which on a production mail gateway isn't an afternoon's job. Anyone on 7.2 lives with the
+mitigation longer than anyone else.
 
-### Tres días {#calendario}
+### Three days {#calendario}
 
 <figure class="diagrama">
 <ol class="cronologia">
-<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">1 oct</span><span class="crono-titulo">Aviso y alta en KEV</span><span class="crono-nota">Ya se estaba explotando</span></li>
-<li><span class="crono-punto"></span><span class="crono-fecha">2 oct</span><span class="crono-titulo">Sin versiones corregidas</span><span class="crono-nota">Solo queda la mitigación</span></li>
-<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">4 oct</span><span class="crono-titulo">Vence el plazo de CISA</span><span class="crono-nota">Tres días desde el alta</span></li>
-<li><span class="crono-punto"></span><span class="crono-fecha">5 oct</span><span class="crono-titulo">Aviso actualizado</span><span class="crono-nota">Fortinet publica la solución</span></li>
-<li class="crono-tramo">El plazo de remediación terminó antes de que existiera el parche.</li>
+<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">1 Oct</span><span class="crono-titulo">Advisory and KEV listing</span><span class="crono-nota">Already being exploited</span></li>
+<li><span class="crono-punto"></span><span class="crono-fecha">2 Oct</span><span class="crono-titulo">No fixed versions</span><span class="crono-nota">Only the mitigation is left</span></li>
+<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">4 Oct</span><span class="crono-titulo">CISA deadline expires</span><span class="crono-nota">Three days after listing</span></li>
+<li><span class="crono-punto"></span><span class="crono-fecha">5 Oct</span><span class="crono-titulo">Advisory updated</span><span class="crono-nota">Fortinet publishes the fix</span></li>
+<li class="crono-tramo">The remediation deadline expired before the patch existed.</li>
 </ol>
-<figcaption>Puntos rellenos: hitos de CISA y del aviso. Puntos huecos: el estado del parche. Entre el alta en KEV y la fecha límite solo había una opción real, la mitigación.</figcaption>
+<figcaption>Filled dots: CISA and advisory milestones. Hollow dots: the state of the patch. Between the KEV listing and the deadline there was only one real option, the mitigation.</figcaption>
 </figure>
 
-Es el tramo de **tres días** que describí en [el plazo de CISA pasó de 21 días a 3]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}),
-y es un buen ejemplo de lo que significa en la práctica: cuando el plazo vence antes que el parche,
-la directiva no está pidiendo parchear. Está pidiendo apagar la función o aislarla.
+It's the **three-day** tier I described in [CISA's deadline went from 21 days to 3]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}),
+and it's a good example of what that means in practice: when the deadline expires before the patch,
+the directive isn't asking you to patch. It's asking you to switch the feature off or isolate it.
 
-## Qué hace el atacante después {#post-explotacion}
+## What the attacker does next {#post-explotacion}
 
-Fortinet y Truesec publicaron los ficheros que el atacante deja en el appliance. Ordenados por lo
-que hacen:
+Fortinet and Truesec published the files the attacker leaves on the appliance. Sorted by what they
+do:
 
-| Fichero | Cambio | Para qué sirve |
+| File | Change | What it's for |
 |---|---|---|
-| `/data/lib/liblog.so` | añadido | la librería que se inyecta en los procesos |
-| `/data/etc/ld.so.preload` | añadido | hace que el enlazador dinámico cargue esa librería en **cada** proceso que arranque |
-| `/data/bin/webconsole` | añadido | binario troyanizado |
-| `/data/bin/mailservice` | añadido | binario troyanizado |
-| `/bin/smit` | modificado | binario del sistema alterado |
-| `/data/etc/httpd.conf` | modificado | configuración del servidor web del appliance |
-| `/data/migadmin.tar.gz` | modificado | paquete que reaparece en la tarea de cron |
+| `/data/lib/liblog.so` | added | the library injected into processes |
+| `/data/etc/ld.so.preload` | added | makes the dynamic linker load that library into **every** process that starts |
+| `/data/bin/webconsole` | added | trojanised binary |
+| `/data/bin/mailservice` | added | trojanised binary |
+| `/bin/smit` | modified | altered system binary |
+| `/data/etc/httpd.conf` | modified | configuration of the appliance's web server |
+| `/data/migadmin.tar.gz` | modified | package that reappears in the cron job |
 
-`ld.so.preload` es persistencia a nivel de host: no depende de que un servicio concreto siga
-vulnerable, porque cualquier proceso nuevo carga la librería. Aplicar el parche después no limpia
-nada. **Un FortiMail comprometido antes del parche sigue comprometido después.**
+`ld.so.preload` is host-level persistence: it doesn't depend on a particular service staying
+vulnerable, because any new process loads the library. Applying the patch afterwards cleans up
+nothing. **A FortiMail compromised before the patch is still compromised after it.**
 
-El resto de la cadena se reconstruye con las líneas de log del aviso, y ahí aparece lo que nadie
-estaba mirando:
+The rest of the chain can be reconstructed from the advisory's log lines, and that's where
+something nobody was looking at shows up:
 
 <figure class="diagrama">
-<div class="cadena-head"><span>Paso</span><span>Qué hace el atacante</span><span>Qué queda en los logs</span></div>
+<div class="cadena-head"><span>Step</span><span>What the attacker does</span><span>What's left in the logs</span></div>
 <ol class="cadena">
-<li><span class="cadena-n">01</span><div class="cadena-que"><strong>POST al IBE con <code>../</code> y NULL byte</strong><span>Sin autenticar, desde Internet</span></div><div class="cadena-log">Excepción en el log de cifrado</div></li>
-<li><span class="cadena-n">02</span><div class="cadena-que"><strong>Escritura de ficheros como root</strong><span><code>liblog.so</code>, <code>webconsole</code>, <code>mailservice</code></span></div><div class="cadena-log sin-rastro">Nada en los logs</div></li>
-<li><span class="cadena-n">03</span><div class="cadena-que"><strong>Persistencia con <code>ld.so.preload</code></strong><span>La librería entra en cada proceso</span></div><div class="cadena-log sin-rastro">Nada en los logs</div></li>
-<li><span class="cadena-n">04</span><div class="cadena-que"><strong>Tarea de cron como root</strong><span><code>/bin/sh -c 'O=/migadmin …'</code></span></div><div class="cadena-log">Evento de sistema: cron como root</div></li>
-<li><span class="cadena-n">05</span><div class="cadena-que"><strong>Cuenta de archivado con destino remoto</strong><span><code>remote-ip[79.141.169.187]</code> → <code>/uploads</code></span></div><div class="cadena-log">Evento de configuración: alta de la cuenta</div></li>
+<li><span class="cadena-n">01</span><div class="cadena-que"><strong>POST to IBE with <code>../</code> and NULL byte</strong><span>Unauthenticated, from the internet</span></div><div class="cadena-log">Exception in the encryption log</div></li>
+<li><span class="cadena-n">02</span><div class="cadena-que"><strong>File writes as root</strong><span><code>liblog.so</code>, <code>webconsole</code>, <code>mailservice</code></span></div><div class="cadena-log sin-rastro">Nothing in the logs</div></li>
+<li><span class="cadena-n">03</span><div class="cadena-que"><strong>Persistence with <code>ld.so.preload</code></strong><span>The library enters every process</span></div><div class="cadena-log sin-rastro">Nothing in the logs</div></li>
+<li><span class="cadena-n">04</span><div class="cadena-que"><strong>Cron job as root</strong><span><code>/bin/sh -c 'O=/migadmin …'</code></span></div><div class="cadena-log">System event: cron as root</div></li>
+<li><span class="cadena-n">05</span><div class="cadena-que"><strong>Archive account with a remote destination</strong><span><code>remote-ip[79.141.169.187]</code> → <code>/uploads</code></span></div><div class="cadena-log">Configuration event: account created</div></li>
 </ol>
-<figcaption>Lo que pasa dentro del appliance no deja rastro; lo que el atacante hace con el producto, sí. Punto relleno: el paso deja una línea en los logs de FortiMail que Fortinet ha publicado. Punto hueco: solo se ve con acceso al sistema de ficheros del appliance. Cadena reconstruida a partir de los indicadores de FG-IR-26-175.</figcaption>
+<figcaption>What happens inside the appliance leaves no trace; what the attacker does with the product does. Filled dot: the step leaves a line in the FortiMail logs Fortinet has published. Hollow dot: only visible with access to the appliance's file system. Chain reconstructed from the indicators in FG-IR-26-175.</figcaption>
 </figure>
 
-Esta es la línea del paso 5 que publica el aviso, partida en varias líneas para que se lea:
+This is the step 5 line published in the advisory, split over several lines for readability:
 
 ```text
 type=kevent subtype=config pri=information user=admin ui=cli
@@ -186,45 +184,45 @@ msg="Added 'archive234' to 'archive account' :
   remote-directory[/uploads] (user: admin, from: cli)"
 ```
 
-El archivado de FortiMail existe para guardar copia del correo por motivos legales o de
-cumplimiento, y puede enviarla a un servidor remoto. El atacante crea una cuenta de archivado que
-rota cada hora (`rotation-time[1]`) y deposita lo archivado en `/uploads` de una IP suya. No
-necesita su propio canal de exfiltración, porque el producto ya trae uno.
+FortiMail's archiving exists to keep a copy of mail for legal or compliance reasons, and it can send
+that copy to a remote server. The attacker creates an archive account that rotates every hour
+(`rotation-time[1]`) and drops the archived mail into `/uploads` on an IP of theirs. They don't need
+their own exfiltration channel, because the product already comes with one.
 
-Es una inferencia razonable a partir de la línea, no algo que Fortinet diga con esas palabras.
-Pero si el objetivo fuera solo persistir, esa cuenta sobraría.
+It's a reasonable inference from the line, not something Fortinet says in those words. But if the
+goal were only persistence, that account would be superfluous.
 
-## Detección {#deteccion}
+## Detection {#deteccion}
 
-Una condición previa que decide todo lo demás: **estas reglas solo funcionan si los logs de
-FortiMail salen del appliance**. Muchos equipos tratan los appliances de seguridad perimetral como
-cajas que ya se protegen solas y no reenvían sus eventos al SIEM. En este caso, además, el
-atacante es root: lo que se quede en el disco local lo puede borrar.
+A precondition that decides everything else: **these rules only work if FortiMail's logs leave the
+appliance**. Many teams treat perimeter security appliances as boxes that protect themselves and
+don't forward their events to the SIEM. In this case, on top of that, the attacker is root: whatever
+stays on the local disk they can delete.
 
-Las cuatro reglas usan los campos `key=value` del syslog de FortiMail (`type`, `subtype`, `ui`,
-`msg`). Sigma no tiene un `logsource` oficial para FortiMail, así que el que uso es propio y el
-mapeo de campos depende de cómo los parsee cada SIEM.
+All four rules use the `key=value` fields of FortiMail's syslog (`type`, `subtype`, `ui`, `msg`).
+Sigma has no official `logsource` for FortiMail, so the one I use is my own and the field mapping
+depends on how each SIEM parses them.
 
-| Regla | Paso | Fuente | Fiabilidad | Ruido esperado |
+| Rule | Step | Source | Reliability | Expected noise |
 |---|---|---|---|---|
-| 1 — archivado remoto | 05 | evento `config` | alta | muy bajo: un alta de archivado es un cambio raro |
-| 2 — cron sobre /migadmin | 04 | evento `system` | alta | casi nulo |
-| 3 — excepción Base64 en IBE | 01 | log de cifrado | media | peticiones IBE malformadas legítimas |
-| 4 — POST con traversal a /ibe | 01 | proxy o WAF delante | media | escáneres; solo ve la URI |
+| 1 — remote archiving | 05 | `config` event | high | very low: creating an archive account is a rare change |
+| 2 — cron on /migadmin | 04 | `system` event | high | almost none |
+| 3 — Base64 exception in IBE | 01 | encryption log | medium | legitimate malformed IBE requests |
+| 4 — POST with traversal to /ibe | 01 | proxy or WAF in front | medium | scanners; only sees the URI |
 
-### Regla 1 — cuenta de archivado con destino remoto {#regla-archivado}
+### Rule 1 — archive account with a remote destination {#regla-archivado}
 
-La que pondría primero. Detecta el propósito del atacante, no su técnica, y por eso sobrevive a
-que cambie el exploit.
+The one I'd put first. It detects the attacker's purpose, not their technique, and that's why it
+survives a change of exploit.
 
 ```yaml
-title: Alta de cuenta de archivado con destino remoto en FortiMail
+title: FortiMail archive account created with a remote destination
 id: 306995a9-7279-4b16-ab5c-7dc8cc4dc2ab
 status: experimental
 description: |
-  Detecta la creación de una cuenta de archivado de FortiMail que envía el correo a
-  un servidor remoto. En la explotación de CVE-2026-104286 el atacante configura el
-  archivado hacia una IP propia para llevarse el correo con una función del producto.
+  Detects the creation of a FortiMail archive account that sends mail to a
+  remote server. In the exploitation of CVE-2026-104286 the attacker configures
+  archiving to an IP they control to take the mail out using a product feature.
 references:
   - https://www.fortiguard.com/psirt/FG-IR-26-175
 author: Fray García
@@ -247,23 +245,23 @@ detection:
       - 'destination[remote]'
   condition: selection
 falsepositives:
-  - Alta legítima de archivado remoto, que debería coincidir con un cambio aprobado
+  - Legitimate remote archiving set-up, which should match an approved change
 level: high
 ```
 
-Si la organización ya archiva en remoto, la versión útil es la contraria: alertar cuando la
-`remote-ip` **no** esté en la lista de servidores de archivado conocidos. Con ese filtro la regla
-pasa a `critical`.
+If the organisation already archives remotely, the useful version is the opposite: alert when the
+`remote-ip` is **not** on the list of known archive servers. With that filter the rule goes up to
+`critical`.
 
-### Regla 2 — cron como root sobre /migadmin {#regla-cron}
+### Rule 2 — cron as root on /migadmin {#regla-cron}
 
 ```yaml
-title: Ejecución por cron como root con referencia a /migadmin en FortiMail
+title: Cron execution as root referencing /migadmin on FortiMail
 id: 5c370a2c-6d0f-4b82-b43e-1ffadc9a9fb6
 status: experimental
 description: |
-  Detecta una tarea de cron ejecutada como root que referencia /migadmin, indicador
-  publicado por Fortinet para la post-explotación de CVE-2026-104286.
+  Detects a cron job run as root that references /migadmin, an indicator
+  published by Fortinet for the post-exploitation of CVE-2026-104286.
 references:
   - https://www.fortiguard.com/psirt/FG-IR-26-175
 author: Fray García
@@ -286,27 +284,28 @@ detection:
       - '/migadmin'
   condition: selection
 falsepositives:
-  - No se conocen
+  - None known
 level: critical
 ```
 
-Depende de una sola cadena y por eso es frágil (lo veo abajo, en evasión). La versión general es
-más valiosa a medio plazo: **cualquier** `(root) CMD` con `/bin/sh -c` que no esté en la línea base
-del appliance. Un FortiMail tiene pocas tareas programadas, y siempre las mismas.
+It depends on a single string and is therefore fragile (I cover that below, under evasion). The
+general version is more valuable in the medium term: **any** `(root) CMD` with `/bin/sh -c` that
+isn't in the appliance's baseline. A FortiMail has few scheduled tasks, and always the same ones.
 
-### Regla 3 — excepción Base64 en el descifrador IBE {#regla-ibe}
+### Rule 3 — Base64 exception in the IBE decrypter {#regla-ibe}
 
-El aviso incluye una excepción del componente que descifra los mensajes IBE. El carácter que la
-provoca, `0x2a`, es un asterisco, y aparece en la posición 0 de algo que debería ser Base64.
+The advisory includes an exception from the component that decrypts IBE messages. The character
+that triggers it, `0x2a`, is an asterisk, and it appears at position 0 of something that should be
+Base64.
 
 ```yaml
-title: Excepción de decodificación Base64 en el descifrador IBE de FortiMail
+title: Base64 decoding exception in the FortiMail IBE decrypter
 id: 3dcd19f0-b8da-48ec-9031-fab63d674842
 status: experimental
 description: |
-  Detecta la excepción BufferException del componente DecrypterMediaIn del IBE con
-  un error de Base64 en la posición 0, publicada por Fortinet como rastro de los
-  intentos de explotación de CVE-2026-104286.
+  Detects the BufferException from the IBE DecrypterMediaIn component with a
+  Base64 error at position 0, published by Fortinet as a trace of exploitation
+  attempts against CVE-2026-104286.
 references:
   - https://www.fortiguard.com/psirt/FG-IR-26-175
 author: Fray García
@@ -326,26 +325,26 @@ detection:
       - 'Invalid Base64 Encoding at pos 0'
   condition: selection
 falsepositives:
-  - Peticiones IBE malformadas por clientes o enlaces corruptos
+  - Malformed IBE requests from clients or corrupted links
 level: medium
 ```
 
-Nivel `medium` a propósito: no sé con qué frecuencia aparece esta excepción en un IBE sano. Primero
-hay que medirla. Si en la línea base sale cero veces, sube de nivel sola.
+`medium` level on purpose: I don't know how often this exception shows up on a healthy IBE. It needs
+measuring first. If it appears zero times in the baseline, it raises its own level.
 
-### Regla 4 — POST con traversal hacia /ibe {#regla-proxy}
+### Rule 4 — POST with traversal to /ibe {#regla-proxy}
 
-Entre las mitigaciones, Fortinet propone bloquear las peticiones `POST` hacia rutas `/ibe` que
-contengan `../`. Eso indica dónde mirar si hay un proxy inverso o un WAF delante del FortiMail.
+Among the mitigations, Fortinet suggests blocking `POST` requests to `/ibe` paths that contain
+`../`. That tells you where to look if there's a reverse proxy or a WAF in front of the FortiMail.
 
 ```yaml
-title: Petición POST con path traversal hacia el IBE de FortiMail
+title: POST request with path traversal to the FortiMail IBE
 id: 00e7f635-408e-4090-bea5-6850aab7d738
 status: experimental
 description: |
-  Detecta peticiones POST hacia rutas /ibe que contienen secuencias de path traversal
-  o un NULL byte codificado, el patrón de explotación de CVE-2026-104286. Pensada para
-  logs de un proxy inverso o WAF situado delante del FortiMail.
+  Detects POST requests to /ibe paths containing path traversal sequences or an
+  encoded NULL byte, the exploitation pattern of CVE-2026-104286. Intended for
+  logs from a reverse proxy or WAF placed in front of the FortiMail.
 references:
   - https://www.fortiguard.com/psirt/FG-IR-26-175
 author: Fray García
@@ -372,62 +371,61 @@ detection:
         - '%00'
   condition: all of selection_*
 falsepositives:
-  - Escáneres de vulnerabilidades autorizados contra el portal IBE
+  - Authorised vulnerability scanners run against the IBE portal
 level: high
 ```
 
-Tiene un límite serio: un log de acceso registra la URI, no el cuerpo. Si el traversal viaja en el
-cuerpo del `POST`, esta regla no lo ve y solo lo detecta un WAF que inspeccione el cuerpo. La dejo
-porque es barata y caza a quien no se molesta en esconderlo.
+It has a serious limitation: an access log records the URI, not the body. If the traversal travels
+in the `POST` body, this rule doesn't see it and only a WAF that inspects the body will catch it. I'm
+keeping it because it's cheap and catches anyone who doesn't bother hiding it.
 
-### Indicadores para buscar hacia atrás {#indicadores}
+### Indicators for a retrospective hunt {#indicadores}
 
-El 1 de octubre la explotación ya estaba en marcha, así que la búsqueda tiene que mirar hacia atrás.
-Estos son los indicadores publicados:
+On 1 October exploitation was already under way, so the hunt has to look backwards. These are the
+published indicators:
 
-| Tipo | Indicador | Dónde buscarlo |
+| Type | Indicator | Where to look for it |
 |---|---|---|
-| IP | `79.141.169.187` | firewall perimetral, conexiones salientes del FortiMail, `remote-ip` del archivado |
-| IP | `45.129.0.192` | firewall perimetral, logs del proxy |
-| SHA-256 | `8953ec7960b09f544a880b072ad4e6cfda7a8303f486251d3478dcfdfbac23b6` | `ld.so.preload` en copias o imágenes del appliance |
-| Fichero | `/data/etc/ld.so.preload` | su sola presencia en un FortiMail ya es anómala |
-| Cuenta | `archive234` en la configuración de archivado | copia de configuración |
-| Log | `Internal user … failed to log in.` | evento de autenticación; útil solo correlado con lo anterior |
+| IP | `79.141.169.187` | perimeter firewall, outbound connections from the FortiMail, archive `remote-ip` |
+| IP | `45.129.0.192` | perimeter firewall, proxy logs |
+| SHA-256 | `8953ec7960b09f544a880b072ad4e6cfda7a8303f486251d3478dcfdfbac23b6` | `ld.so.preload` in copies or images of the appliance |
+| File | `/data/etc/ld.so.preload` | its mere presence on a FortiMail is already anomalous |
+| Account | `archive234` in the archive configuration | configuration backup |
+| Log | `Internal user … failed to log in.` | authentication event; only useful correlated with the above |
 
-En el firewall, **la conexión saliente desde el FortiMail** hacia la primera IP vale más que la
-entrante. La entrante dice que alguien lo intentó. La saliente dice que el archivado ya estaba
-funcionando.
+On the firewall, **the outbound connection from the FortiMail** to the first IP is worth more than
+the inbound one. The inbound one tells you someone tried. The outbound one tells you the archiving
+was already working.
 
-Las IP caducan rápido. Sirven para la búsqueda retrospectiva de esta semana, no como bloqueo
-permanente.
+IPs go stale quickly. They're useful for this week's retrospective hunt, not as a permanent block.
 
-### Cómo se evaden estas reglas {#evasion}
+### How these rules are evaded {#evasion}
 
-**La Regla 1 no ve otras vías de salida.** Si el siguiente atacante saca el correo con los
-binarios troyanizados en lugar del archivado, no se da de alta ninguna cuenta. Tampoco protege
-contra que cambie la IP. La regla vigila un mecanismo, no al actor, y por eso conviene acompañarla
-con la vigilancia de conexiones salientes del FortiMail hacia destinos nuevos.
+**Rule 1 doesn't see other exit routes.** If the next attacker takes the mail out with the
+trojanised binaries instead of archiving, no account gets created. Nor does it protect against a
+change of IP. The rule watches a mechanism, not the actor, which is why it's worth pairing with
+monitoring of outbound connections from the FortiMail to new destinations.
 
-**La Regla 2 depende de una cadena.** Basta con renombrar `/migadmin` para que no dispare. La
-versión basada en línea base que propongo arriba no tiene ese problema.
+**Rule 2 depends on a string.** Renaming `/migadmin` is enough to stop it firing. The baseline-based
+version I suggest above doesn't have that problem.
 
-**Las Reglas 3 y 4 dependen del payload.** Otra codificación del NULL byte, el traversal en el
-cuerpo o una doble codificación de URL las dejan atrás. Son reglas de intento, no de compromiso.
+**Rules 3 and 4 depend on the payload.** A different encoding of the NULL byte, the traversal in the
+body or double URL encoding leave them behind. They're rules for attempts, not for compromise.
 
-**Las cuatro dependen de que el log salga.** Un atacante con root en el appliance puede dejar de
-enviar syslog o borrar lo local. La ausencia de eventos de un FortiMail que normalmente habla mucho
-es, en sí misma, una alerta que vale la pena tener.
+**All four depend on the log getting out.** An attacker with root on the appliance can stop sending
+syslog or delete what's local. The absence of events from a FortiMail that normally talks a lot is,
+in itself, an alert worth having.
 
-## La mitigación que no encaja con el producto {#mitigacion}
+## The mitigation that doesn't fit the product {#mitigacion}
 
-| Opción | Qué hace | Coste | Qué deja fuera |
+| Option | What it does | Cost | What it leaves out |
 |---|---|---|---|
-| Actualizar a 8.0.2, 7.6.7 o 7.4.9 | corrige el fallo | ventana de mantenimiento; en 7.2, un cambio de rama | **no limpia un compromiso previo** |
-| Desactivar el IBE | elimina la superficie | los destinatarios externos dejan de poder leer el correo cifrado | nada, mientras siga apagado |
-| Restringir el acceso a redes de confianza | reduce quién llega al portal | el IBE deja de servir a los externos | contradice el propósito del IBE |
-| Bloquear en el WAF los `POST` con `../` hacia `/ibe` | corta el patrón conocido | requiere un WAF que inspeccione el cuerpo | variantes de codificación |
+| Upgrade to 8.0.2, 7.6.7 or 7.4.9 | fixes the flaw | maintenance window; on 7.2, a branch change | **doesn't clean up a prior compromise** |
+| Disable IBE | removes the surface | external recipients can no longer read encrypted mail | nothing, while it stays off |
+| Restrict access to trusted networks | reduces who reaches the portal | IBE stops serving external users | contradicts IBE's purpose |
+| Block `POST`s with `../` to `/ibe` on the WAF | cuts off the known pattern | needs a WAF that inspects the body | encoding variants |
 
-El comando para desactivar el IBE, según el aviso:
+The command to disable IBE, according to the advisory:
 
 ```text
 config system encryption ibe
@@ -435,59 +433,60 @@ config system encryption ibe
 end
 ```
 
-La tercera fila es la que no me cuadra. Restringir el acceso a redes privadas es el consejo
-estándar para un panel de administración, y Fortinet lo incluye. Aplicado al IBE equivale a
-apagarlo, porque sus usuarios están fuera por definición. En la práctica hay dos opciones honestas:
-apagar el IBE hasta parchear o mantenerlo con un WAF delante sabiendo lo que el WAF no cubre.
+The third row is the one that doesn't add up for me. Restricting access to private networks is the
+standard advice for an admin panel, and Fortinet includes it. Applied to IBE it amounts to switching
+it off, because its users are outside by definition. In practice there are two honest options:
+switch IBE off until you patch, or keep it running with a WAF in front knowing what the WAF doesn't
+cover.
 
-Y una cosa más: actualizar cierra la puerta, pero no echa a quien ya entró. Antes de dar por
-cerrado un FortiMail que estuvo expuesto antes del parche, hay que pasar por
-los indicadores de arriba, y en particular revisar la configuración de archivado.
+And one more thing: upgrading shuts the door, but it doesn't throw out whoever's already in. Before
+signing off a FortiMail that was exposed before the patch, you need to go through the indicators
+above, and in particular review the archive configuration.
 
-## Conclusiones {#conclusiones}
+## Conclusions {#conclusiones}
 
-1. El IBE está publicado en Internet por diseño. Un fallo sin autenticar en ese portal tiene la
-   superficie máxima, y la mitigación de «restringir a redes de confianza» equivale a apagarlo.
-2. La persistencia con `ld.so.preload` es lo más llamativo y lo menos detectable: no deja rastro en
-   los logs del appliance.
-3. Lo detectable es lo que el atacante hace **con** el producto: la tarea de cron y, sobre todo, la
-   cuenta de archivado con destino remoto. Esa regla detecta el propósito y sobrevive a cambios en
-   el exploit.
-4. Nada de esto funciona si los logs del FortiMail no llegan al SIEM. Ese es el primer cambio, antes
-   que cualquier regla.
-5. Parchear no limpia. Un appliance expuesto durante la ventana hay que revisarlo como posiblemente
-   comprometido.
+1. IBE is published on the internet by design. An unauthenticated flaw in that portal has the
+   maximum surface, and the "restrict to trusted networks" mitigation amounts to switching it off.
+2. Persistence via `ld.so.preload` is the most eye-catching and the least detectable part: it leaves
+   no trace in the appliance's logs.
+3. What's detectable is what the attacker does **with** the product: the cron job and, above all,
+   the archive account with a remote destination. That rule detects the purpose and survives changes
+   to the exploit.
+4. None of this works if the FortiMail's logs don't reach the SIEM. That's the first change, before
+   any rule.
+5. Patching doesn't clean up. An appliance exposed during the window has to be reviewed as possibly
+   compromised.
 
-## Limitaciones {#limitaciones}
+## Limitations {#limitaciones}
 
-Esto es análisis defensivo sobre fuentes públicas, no investigación propia. No tengo acceso a un
-FortiMail ni he visto el exploit. Las versiones, los ficheros, las IP y las líneas de log salen del
-aviso FG-IR-26-175 de Fortinet; el hash de `ld.so.preload` sale del análisis de Truesec. No he
-encontrado ningún PoC público verificable, y los repositorios que se anuncian como tal piden
-contacto privado para entregar el exploit, un patrón que conviene tratar como sospechoso.
+This is defensive analysis of public sources, not original research. I don't have access to a
+FortiMail and I haven't seen the exploit. The versions, files, IPs and log lines come from Fortinet's
+FG-IR-26-175 advisory; the `ld.so.preload` hash comes from Truesec's analysis. I haven't found any
+verifiable public PoC, and the repositories advertised as such ask for private contact to hand over
+the exploit, a pattern that's best treated as suspicious.
 
-Las reglas están **construidas sobre las líneas de log publicadas, no validadas contra telemetría
-real**. Lo que sí he comprobado: las cuatro pasan `sigma check` (sigma-cli 3.1.0) sin errores ni
-avisos y se convierten a consulta Lucene, y las reglas 1, 2 y 3 coinciden con las líneas de ejemplo
-del aviso de Fortinet. La regla 4 no tiene un log de proxy publicado contra el que probarla. Los nombres de campo (`type`, `subtype`, `ui`, `msg`) siguen el formato `key=value` del
-syslog de FortiMail, pero el mapeo exacto depende de cómo los parsee cada SIEM, y el `logsource`
-de FortiMail no es un estándar de Sigma. Hay que probarlas en modo observación antes de
-desplegarlas.
+The rules are **built on the published log lines, not validated against real telemetry**. What I
+have checked: all four pass `sigma check` (sigma-cli 3.1.0) with no errors or warnings and convert
+to a Lucene query, and rules 1, 2 and 3 match the example lines in Fortinet's advisory. Rule 4 has no
+published proxy log to test it against. The field names (`type`, `subtype`, `ui`, `msg`) follow the
+`key=value` format of FortiMail's syslog, but the exact mapping depends on how each SIEM parses them,
+and the FortiMail `logsource` isn't a Sigma standard. They need testing in observation mode before
+deployment.
 
-Sobre el parche: a 2 de octubre las versiones corregidas no estaban publicadas, y el aviso se
-actualizó el 5 de octubre con la solución. Conviene confirmar en el portal de soporte de Fortinet
-que la versión de cada rama ya está disponible antes de planificar la actualización.
+On the patch: as of 2 October the fixed versions weren't published, and the advisory was updated on
+5 October with the fix. It's worth confirming on Fortinet's support portal that the version for each
+branch is actually available before planning the upgrade.
 
-La lectura del archivado como canal de exfiltración es una inferencia mía a partir de una línea de
-log. Es la explicación más directa, pero Fortinet no la describe así.
+Reading the archiving as an exfiltration channel is my own inference from a log line. It's the most
+direct explanation, but Fortinet doesn't describe it that way.
 
-## Referencias {#referencias}
+## References {#referencias}
 
 <ol class="refs">
-<li><a href="https://www.fortiguard.com/psirt/FG-IR-26-175">FG-IR-26-175: FortiMail path traversal</a>. Fortinet PSIRT, 1 de octubre de 2026, actualizado el 5 de octubre.</li>
+<li><a href="https://www.fortiguard.com/psirt/FG-IR-26-175">FG-IR-26-175: FortiMail path traversal</a>. Fortinet PSIRT, 1 October 2026, updated 5 October.</li>
 <li><a href="https://www.truesec.com/hub/blog/cve-2026-104286-fortimail-path-traversal-vulnerability-actively-exploited">CVE-2026-104286 FortiMail Path Traversal Vulnerability Actively Exploited</a>. Truesec.</li>
-<li><a href="https://thehackernews.com/2026/10/critical-fortimail-zero-day-flaw.html">Critical FortiMail zero-day flaw</a>. The Hacker News, octubre de 2026.</li>
-<li><a href="https://www.helpnetsecurity.com/2026/10/02/fortinet-fortimail-vulnerability-cve-2026-104286/">Critical FortiMail zero-day exploited in the wild (CVE-2026-104286)</a>. Help Net Security, 2 de octubre de 2026.</li>
+<li><a href="https://thehackernews.com/2026/10/critical-fortimail-zero-day-flaw.html">Critical FortiMail zero-day flaw</a>. The Hacker News, October 2026.</li>
+<li><a href="https://www.helpnetsecurity.com/2026/10/02/fortinet-fortimail-vulnerability-cve-2026-104286/">Critical FortiMail zero-day exploited in the wild (CVE-2026-104286)</a>. Help Net Security, 2 October 2026.</li>
 <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">Known Exploited Vulnerabilities Catalog</a>. CISA.</li>
-<li><a href="https://sigmahq.io/">SigmaHQ</a>. Especificación del formato de reglas.</li>
+<li><a href="https://sigmahq.io/">SigmaHQ</a>. Rule format specification.</li>
 </ol>

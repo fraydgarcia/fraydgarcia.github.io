@@ -18,11 +18,12 @@
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{background:#FAF9F5;overflow:hidden}
   .og{display:grid;grid-template-columns:560px 1fr;width:1200px;height:630px;background:#FAF9F5;color:#141413}
-  .og .text{padding:64px 0 56px 72px;display:flex;flex-direction:column}
+  .og .text{padding:64px 44px 56px 72px;display:flex;flex-direction:column}
   .brand{display:flex;align-items:center;gap:12px;font:700 26px 'Instrument Sans',sans-serif;letter-spacing:-.01em}
   .brand svg{width:40px;height:40px;color:#22616E}
   .kicker{font:400 15px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#5E5D59;margin-top:auto}
   .title{font:700 44px/1.08 'Instrument Sans',sans-serif;letter-spacing:-.022em;margin-top:16px;text-wrap:balance}
+  .title.long{font-size:38px}
   .date{font:500 17px 'Instrument Sans',sans-serif;color:#5E5D59;margin-top:22px}
   .og .art{position:relative}
   .og .art svg{position:absolute;inset:28px 28px 28px 0;width:calc(100% - 28px);height:calc(100% - 56px);border-radius:10px}
@@ -114,7 +115,7 @@
     var cloud = '<svg viewBox="0 0 32 32"><path d="M9.6 25.5h13.6a5.9 5.9 0 0 0 1.05-11.7A8.1 8.1 0 0 0 9.1 12a6.75 6.75 0 0 0 .5 13.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
     var esc = function (t) { return (t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
     root.innerHTML = '<div class="og"><div class="text"><div class="brand">' + cloud + 'Fray García</div>' +
-      '<p class="kicker">' + esc(q.get('kicker')) + '</p><p class="title">' + esc(q.get('title')) + '</p>' +
+      '<p class="kicker">' + esc(q.get('kicker')) + '</p><p class="title' + ((q.get('title')||'').length > 44 ? ' long' : '') + '">' + esc(q.get('title')) + '</p>' +
       '<p class="date">' + esc(q.get('date')) + '</p></div><div class="art">' + art(612, 574) + '</div></div>';
   } else {
     document.body.style.width = '1600px'; document.body.style.height = '1000px';

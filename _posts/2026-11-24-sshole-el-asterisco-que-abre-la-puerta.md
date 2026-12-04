@@ -1,143 +1,145 @@
 ---
 layout: research
-title: "SSHole: el asterisco que abre la puerta"
+title: "SSHole: the asterisk that opens the door"
 date: 2026-11-24
+lang: en
 author: "Fray García"
-lead: "CVE-2026-123158 deja entrar por SSH, con cualquier contraseña de más de 256 caracteres, en cuentas que no tienen contraseña. Afecta a Alpine y a casi todo lo que usa musl sin PAM. El log que deja es un login normal: lo único raro es que esa cuenta no debería poder entrar con contraseña. Para detectarlo no basta con mirar el log, hay que saber qué cuentas tienes."
-description: "Análisis defensivo de SSHole (CVE-2026-123158): por qué el crypt() de musl y el asterisco de /etc/shadow abren sshd sin PAM, qué deja en los logs, tres reglas Sigma y cómo comprobar en dos comandos si un Alpine está expuesto."
+lead: "CVE-2026-123158 lets you in over SSH, with any password longer than 256 characters, on accounts that have no password. It affects Alpine and almost everything that uses musl without PAM. The log it leaves is a normal login: the only odd thing is that the account shouldn't be able to log in with a password at all. To detect it, looking at the log isn't enough; you have to know which accounts you have."
+description: "Defensive analysis of SSHole (CVE-2026-123158): why musl's crypt() and the asterisk in /etc/shadow open up sshd without PAM, what it leaves in the logs, three Sigma rules and how to check in two commands whether an Alpine host is exposed."
 stack: "CVE-2026-123158 · OpenSSH · musl · Alpine Linux · sshd · doas · Sigma · CISA KEV"
 toc:
-  - title: "Introducción"
+  - title: "Introduction"
     id: introduccion
-  - title: "Cómo un asterisco se convierte en contraseña"
+  - title: "How an asterisk becomes a password"
     id: mecanismo
     children:
-      - title: "La sal prestada"
+      - title: "The borrowed salt"
         id: sal
-      - title: "musl devuelve un asterisco cuando falla"
+      - title: "musl returns an asterisk when it fails"
         id: musl
-      - title: "El parche: cuatro caracteres"
+      - title: "The patch: four characters"
         id: parche
-  - title: "Quién está expuesto"
+  - title: "Who is exposed"
     id: exposicion
-  - title: "Por qué esto le toca a una pyme"
+  - title: "Why this hits small businesses"
     id: pyme
-  - title: "El calendario y la explotación"
+  - title: "Timeline and exploitation"
     id: calendario
-  - title: "Qué deja en los logs"
+  - title: "What it leaves in the logs"
     id: telemetria
-  - title: "Detección"
+  - title: "Detection"
     id: deteccion
     children:
-      - title: "Regla 1 — login por contraseña en una cuenta sin contraseña"
+      - title: "Rule 1 — password login on a passwordless account"
         id: regla-cuenta
-      - title: "Regla 2 — fallo y acierto seguidos"
+      - title: "Rule 2 — failure then success"
         id: regla-secuencia
-      - title: "Regla 3 — doas no interactivo"
+      - title: "Rule 3 — non-interactive doas"
         id: regla-doas
-      - title: "Cómo se evaden estas reglas"
+      - title: "How these rules are evaded"
         id: evasion
-  - title: "Mitigación y comprobación"
+  - title: "Mitigation and checking"
     id: mitigacion
-  - title: "Conclusiones"
+  - title: "Conclusions"
     id: conclusiones
-  - title: "Limitaciones"
+  - title: "Limitations"
     id: limitaciones
-  - title: "Referencias"
+  - title: "References"
     id: referencias
+image: "/assets/img/og/sshole-el-asterisco-que-abre-la-puerta.png"
 ---
 
-## Introducción {#introduccion}
+## Introduction {#introduccion}
 
-El 5 de noviembre OpenSSH publicó la versión **10.6p2** con una sola corrección, que el propio proyecto
-califica de *critical security workaround*. El fallo, **CVE-2026-123158**, bautizado **SSHole** por
-quien lo encontró, permite entrar por SSH **en una cuenta que no tiene contraseña** escribiendo
-**cualquier contraseña de entre 257 y 1024 caracteres**. No hace falta conocer nada del sistema. Solo
-afecta a una combinación concreta, sshd compilado o configurado **sin PAM** sobre la libc **musl**, y
-esa combinación es la de Alpine Linux por defecto. El 9 de noviembre CISA lo metió en el KEV con
-fecha límite el 12. Otra vez el tramo de [tres días]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}).
+On 5 November OpenSSH released version **10.6p2** with a single fix, which the project itself
+describes as a *critical security workaround*. The flaw, **CVE-2026-123158**, christened **SSHole** by
+the person who found it, lets you log in over SSH **to an account that has no password** by typing
+**any password between 257 and 1024 characters long**. You don't need to know anything about the
+system. It only affects one specific combination, sshd built or configured **without PAM** on the
+**musl** libc, and that combination is Alpine Linux's default. On 9 November CISA added it to KEV with
+a deadline of the 12th. The [three-day]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}) tier again.
 
-Lo que me interesa de este fallo es la detección. En [FortiMail]({{ '/research/fortimail-el-correo-sale-por-el-archivado/' | relative_url }})
-el atacante dejaba una cuenta nueva y en [PHP2Shell]({{ '/research/php2shell-el-crash-se-ve-el-exploit-no/' | relative_url }})
-un worker reventado. Aquí no queda nada raro en el log. Un login con SSHole se registra exactamente
-igual que un login legítimo con contraseña: `Accepted password for alpine`. GreyNoise, que tiene
-sensores vulnerables desplegados, lo dice sin rodeos: desde fuera **no se distingue** si un login usó
-el bypass o una contraseña de verdad.
+What interests me about this flaw is detection. In [FortiMail]({{ '/research/fortimail-el-correo-sale-por-el-archivado/' | relative_url }})
+the attacker left a new account behind, and in [PHP2Shell]({{ '/research/php2shell-el-crash-se-ve-el-exploit-no/' | relative_url }})
+a crashed worker. Here nothing odd is left in the log. A login via SSHole is logged exactly like a
+legitimate password login: `Accepted password for alpine`. GreyNoise, which has vulnerable sensors
+deployed, puts it bluntly: from the outside **you can't tell** whether a login used the bypass or a
+real password.
 
-Adelanto la conclusión: **la línea de log no basta, hace falta contexto.** La señal no está en el
-mensaje, sino en que esa cuenta **no tiene contraseña** y aun así ha entrado con una. Eso solo lo ve
-quien sabe qué cuentas tiene. Detectar SSHole es, antes que nada, un ejercicio de inventario.
+I'll give away the conclusion: **the log line isn't enough, you need context.** The signal isn't in the
+message, it's in the fact that the account **has no password** and still got in with one. Only someone
+who knows which accounts they have can see that. Detecting SSHole is, first and foremost, an inventory
+exercise.
 
-## Cómo un asterisco se convierte en contraseña {#mecanismo}
+## How an asterisk becomes a password {#mecanismo}
 
-El fallo no está en un sitio, está en el encaje de tres piezas que por separado son razonables. Lo
-cuento según las explicaciones de Alpine y del investigador, Özgün Kültekin (Wakefield), y el diff
-del parche de OpenSSH.
+The flaw isn't in one place; it's in how three pieces fit together, each of them reasonable on its
+own. I'm describing it based on the explanations from Alpine and from the researcher, Özgün Kültekin
+(Wakefield), and on the OpenSSH patch diff.
 
-### La sal prestada {#sal}
+### The borrowed salt {#sal}
 
-En `/etc/shadow`, el segundo campo de cada cuenta guarda el hash de la contraseña, del tipo
-`$6$sal$hash` para SHA-512. Las cuentas que **solo entran con clave SSH** no tienen hash; en Alpine
-llevan un asterisco, `*`, que significa «aquí no hay contraseña válida». Desde Alpine 3.16, `root`
-también lleva `*`, y las imágenes de nube de Alpine traen una cuenta `alpine` igual.
+In `/etc/shadow`, the second field of each account holds the password hash, of the form
+`$6$salt$hash` for SHA-512. Accounts that **only log in with an SSH key** have no hash; on Alpine they
+carry an asterisk, `*`, meaning "there's no valid password here". Since Alpine 3.16, `root` also
+carries `*`, and Alpine's cloud images ship an `alpine` account set up the same way.
 
-Cuando sshd funciona sin PAM, comprueba la contraseña él mismo: calcula `crypt(contraseña, sal)` y
-compara el resultado con lo que hay en `shadow`. Para una cuenta con `*` no hay sal que usar. Así que
-sshd, para no revelar con el tiempo de respuesta qué cuentas tienen contraseña (es la defensa contra la
-enumeración de usuarios de CVE-2016-6210), **toma prestada la sal de otra cuenta** del sistema que sí
-tenga un hash `$5$` o `$6$`. Basta con que exista **un** usuario con contraseña.
+When sshd runs without PAM, it checks the password itself: it computes `crypt(password, salt)` and
+compares the result with what's in `shadow`. For an account with `*` there's no salt to use. So sshd,
+to avoid revealing through response timing which accounts have a password (the defence against the
+user enumeration in CVE-2016-6210), **borrows the salt from another account** on the system that does
+have a `$5$` or `$6$` hash. All it takes is for **one** user with a password to exist.
 
-### musl devuelve un asterisco cuando falla {#musl}
+### musl returns an asterisk when it fails {#musl}
 
-La segunda pieza es de 2012. La implementación de SHA-crypt de musl rechaza claves de más de **256
-bytes** (`KEY_MAX 256`). Y cuando `crypt()` falla, musl no devuelve `NULL` como glibc. Devuelve una
-cadena que no pueda coincidir con ningún hash: **`*`** (o `x` si la sal empezaba por `*`). La idea era
-buena: un programa que no comprueba el `NULL` no se cae.
+The second piece dates from 2012. musl's SHA-crypt implementation rejects keys longer than **256
+bytes** (`KEY_MAX 256`). And when `crypt()` fails, musl doesn't return `NULL` like glibc does. It
+returns a string that can't match any hash: **`*`** (or `x` if the salt started with `*`). The idea was
+a good one: a program that doesn't check for `NULL` won't crash.
 
-Juntas las piezas, la comparación queda así:
+Put the pieces together and the comparison looks like this:
 
 <figure class="diagrama">
-<svg viewBox="0 0 680 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujo del bypass: contraseña larga, sal prestada, crypt de musl falla y devuelve asterisco, que coincide con el asterisco de shadow">
+<svg viewBox="0 0 680 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bypass flow: long password, borrowed salt, musl crypt fails and returns an asterisk, which matches the asterisk in shadow">
   <rect x="2" y="20" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
-  <text x="77" y="44" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">contraseña de</text>
+  <text x="77" y="44" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">password of</text>
   <text x="77" y="62" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#B5532F">257–1024 bytes</text>
   <line x1="152" y1="48" x2="196" y2="48" stroke="#B5532F" stroke-width="1.5"/>
   <polygon points="196,44 204,48 196,52" fill="#B5532F"/>
   <rect x="206" y="20" width="200" height="56" rx="6" fill="#F0EEE6" stroke="#B5532F"/>
-  <text x="306" y="42" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#141413">crypt(clave, sal $6$)</text>
-  <text x="306" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">sal prestada de otra cuenta</text>
+  <text x="306" y="42" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#141413">crypt(key, salt $6$)</text>
+  <text x="306" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">salt borrowed from another account</text>
   <line x1="406" y1="48" x2="450" y2="48" stroke="#B5532F" stroke-width="1.5"/>
   <polygon points="450,44 458,48 450,52" fill="#B5532F"/>
   <rect x="460" y="20" width="216" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
-  <text x="568" y="42" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">musl: clave &gt; 256 → falla</text>
-  <text x="568" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">y devuelve</text>
+  <text x="568" y="42" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">musl: key &gt; 256 → fails</text>
+  <text x="568" y="62" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11" fill="#5E5D59">and returns</text>
   <text x="626" y="63" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="13" font-weight="700" fill="#B5532F">"*"</text>
   <line x1="568" y1="76" x2="568" y2="112" stroke="#B5532F" stroke-width="1.5"/>
   <polygon points="564,112 568,120 572,112" fill="#B5532F"/>
   <rect x="206" y="122" width="470" height="56" rx="6" fill="#B5532F"/>
   <text x="441" y="146" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="13" fill="#FFFFFF">strcmp("*", "*") == 0</text>
-  <text x="441" y="166" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11.5" fill="#FFFFFF">el resultado del error coincide con el campo de shadow</text>
+  <text x="441" y="166" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="11.5" fill="#FFFFFF">the error result matches the shadow field</text>
   <rect x="2" y="122" width="150" height="56" rx="6" fill="#FFFFFF" stroke="#DEDCD1"/>
   <text x="77" y="146" text-anchor="middle" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#141413">/etc/shadow</text>
   <text x="77" y="164" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="11.5" fill="#B5532F">alpine:*:…</text>
   <line x1="152" y1="150" x2="204" y2="150" stroke="#B5532F" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <text x="2" y="208" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">glibc devuelve NULL al fallar y la comparación no llega a hacerse:</text>
-  <text x="2" y="226" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">por eso Debian, Ubuntu o RHEL no están afectados.</text>
+  <text x="2" y="208" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">glibc returns NULL on failure and the comparison never happens:</text>
+  <text x="2" y="226" font-family="'Instrument Sans',sans-serif" font-size="12.5" fill="#3D3D3A">that's why Debian, Ubuntu and RHEL aren't affected.</text>
 </svg>
-<figcaption>El mismo carácter significa dos cosas: en <code>shadow</code>, «esta cuenta no tiene contraseña»; en la salida de <code>crypt()</code> de musl, «he fallado». sshd los compara y salen iguales.</figcaption>
+<figcaption>The same character means two things: in <code>shadow</code>, "this account has no password"; in the output of musl's <code>crypt()</code>, "I failed". sshd compares them and they come out equal.</figcaption>
 </figure>
 
-Hay un detalle más que importa para detectar. Según el sitio del investigador y la reproducción
-independiente de Medcrypt en oss-security, el primer intento **no funciona**: hace falta un intento
-fallido antes, por cómo sshd guarda en caché la sal elegida. En la práctica, el ataque es **dos
-intentos de contraseña seguidos sobre la misma cuenta**, el segundo con éxito. Volveré a esto en la
-Regla 2.
+There's one more detail that matters for detection. According to the researcher's site and Medcrypt's
+independent reproduction on oss-security, the first attempt **doesn't work**: a failed attempt is
+needed first, because of how sshd caches the chosen salt. In practice, the attack is **two password
+attempts in a row on the same account**, the second one successful. I'll come back to this in Rule 2.
 
-### El parche: cuatro caracteres {#parche}
+### The patch: four characters {#parche}
 
-El commit de OpenSSH (`4353fdc`, de Damien Miller) es pequeño y el mensaje deja clara la postura del
-proyecto: no consideran que la causa raíz esté en OpenSSH, pero pueden evitarla. En
-`sys_auth_passwd()`, dentro de `auth-passwd.c`, añade una constante y una condición antes de comparar:
+The OpenSSH commit (`4353fdc`, by Damien Miller) is small and the message makes the project's position
+clear: they don't consider the root cause to be in OpenSSH, but they can work around it. In
+`sys_auth_passwd()`, inside `auth-passwd.c`, it adds a constant and a condition before comparing:
 
 ```c
 #define MIN_PASSWORD_HASH_LEN 4
@@ -147,70 +149,70 @@ return encrypted_password != NULL &&
     strcmp(encrypted_password, pw_password) == 0;
 ```
 
-Un hash real nunca mide menos de cuatro caracteres; `*` mide uno. Con eso, el campo de `shadow` deja de
-poder coincidir con el error de musl. El resto del diff cambia cómo se copia y libera la memoria de la
-sal y del hash (`xstrdup`, `freezero`), que es lo que encaja con la parte de los dos intentos.
+A real hash is never shorter than four characters; `*` is one. With that, the `shadow` field can no
+longer match musl's error. The rest of the diff changes how the salt and hash memory is copied and
+freed (`xstrdup`, `freezero`), which is what fits with the two-attempt part.
 
-## Quién está expuesto {#exposicion}
+## Who is exposed {#exposicion}
 
-Las condiciones son cuatro y hacen falta todas:
+There are four conditions and all of them are needed:
 
-| Condición | Valor afectado | Valor que corta el fallo |
+| Condition | Affected value | Value that breaks the flaw |
 |---|---|---|
 | libc | musl | glibc / libxcrypt |
-| PAM | sshd sin PAM, o `UsePAM no` | `UsePAM yes` |
-| `PasswordAuthentication` | `yes` (el valor por defecto) | `no` |
-| Cuenta objetivo | campo `*` en `shadow` y al menos otra cuenta con hash `$5$`/`$6$` | cuenta bloqueada con `!`, o ninguna cuenta con hash |
+| PAM | sshd without PAM, or `UsePAM no` | `UsePAM yes` |
+| `PasswordAuthentication` | `yes` (the default) | `no` |
+| Target account | `*` field in `shadow` and at least one other account with a `$5$`/`$6$` hash | account locked with `!`, or no account with a hash |
 
-Alpine es el caso principal: su paquete `openssh-server` se compila sin PAM. Su aviso marca como
-afectadas **todas las versiones que revisó**, de la 3.16 a la 3.24 y edge. NVD lo resume igual: sshd
-anterior a 10.6p2 en Linux con musl y sin PAM. El investigador añade sistemas de la misma familia
-(OpenWrt, Buildroot, Yocto) cuando llevan OpenSSH y no Dropbear; Medcrypt lo reprodujo en una imagen
-Yocto de serie.
+Alpine is the main case: its `openssh-server` package is built without PAM. Its advisory marks **every
+version it reviewed** as affected, from 3.16 to 3.24 and edge. NVD sums it up the same way: sshd before
+10.6p2 on Linux with musl and without PAM. The researcher adds systems from the same family (OpenWrt,
+Buildroot, Yocto) when they ship OpenSSH rather than Dropbear; Medcrypt reproduced it on a stock Yocto
+image.
 
-El escenario más directo lo describe Alpine: las imágenes de nube con *tiny-cloud*, de la 3.18.11 a la
-3.24.3, traen una cuenta `alpine` con `*` en `shadow` y **`doas` sin contraseña**. Se entra como
-`alpine` con el bypass y se pasa a root con `doas`. Entrar directamente como root necesita
-`PermitRootLogin yes`, que no es el valor por defecto (`prohibit-password`), pero conviene revisarlo.
+Alpine describes the most direct scenario: cloud images with *tiny-cloud*, from 3.18.11 to 3.24.3, ship
+an `alpine` account with `*` in `shadow` and **passwordless `doas`**. You log in as `alpine` with the
+bypass and move to root with `doas`. Logging in directly as root needs `PermitRootLogin yes`, which
+isn't the default (`prohibit-password`), but it's worth checking.
 
-## Por qué esto le toca a una pyme {#pyme}
+## Why this hits small businesses {#pyme}
 
-La reacción natural es pensar que nadie usa Alpine como servidor. No hace falta usarlo a propósito.
-Alpine es la base de **la mayoría de las imágenes Docker pequeñas**, y aquí el problema son las que
-llevan sshd dentro: imágenes para dar acceso SFTP a un proveedor, contenedores de «salto» para entrar a
-una red, o la imagen `docker-sshd` de panubo, que tiene abierta una incidencia pidiendo la versión
-corregida. Coolify, una plataforma popular para autoalojar aplicaciones en un VPS propio, instala
-OpenSSH en Alpine sin desactivar la contraseña; ya hay una propuesta abierta para endurecerlo.
+The natural reaction is to think nobody uses Alpine as a server. You don't need to use it on purpose.
+Alpine is the base of **most small Docker images**, and the problem here is the ones that carry sshd
+inside: images for giving a supplier SFTP access, "jump" containers for getting into a network, or
+panubo's `docker-sshd` image, which has an open issue asking for the fixed version. Coolify, a popular
+platform for self-hosting applications on your own VPS, installs OpenSSH on Alpine without disabling
+passwords; there's already an open proposal to harden it.
 
-Es el patrón que veía en el [honeypot de la pyme turística]({{ '/research/que-recibe-realmente-una-pyme-turistica/' | relative_url }}):
-el SSH expuesto recibe intentos de login desde el primer minuto, sin que nadie lo anuncie. Un
-contenedor SFTP que montó alguien hace dos años para que la gestoría subiera ficheros, publicado en el
-puerto 22 de un VPS, es exactamente el objetivo. Nadie lo recuerda, nadie lo actualiza y, con mucha
-probabilidad, nadie recoge sus logs.
+It's the pattern I saw in the [small tourism business honeypot]({{ '/research/que-recibe-realmente-una-pyme-turistica/' | relative_url }}):
+exposed SSH receives login attempts from the first minute, without anyone advertising it. An SFTP
+container someone set up two years ago so the accountant could upload files, published on port 22 of a
+VPS, is exactly the target. Nobody remembers it, nobody updates it and, in all likelihood, nobody
+collects its logs.
 
-## El calendario y la explotación {#calendario}
+## Timeline and exploitation {#calendario}
 
 <figure class="diagrama">
 <ol class="cronologia">
-<li><span class="crono-punto"></span><span class="crono-fecha">5 nov</span><span class="crono-titulo">OpenSSH 10.6p2</span><span class="crono-nota">Parche, aviso de Alpine y CVE</span></li>
-<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">5 nov</span><span class="crono-titulo">Exploit público</span><span class="crono-nota">Unas cuatro horas después</span></li>
-<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">7 nov</span><span class="crono-titulo">Explotación observada</span><span class="crono-nota">GreyNoise, en sensores vulnerables</span></li>
-<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">9 nov</span><span class="crono-titulo">Alta en KEV</span><span class="crono-nota">CISA, plazo hasta el 12</span></li>
-<li class="crono-tramo">Del parche al exploit público, horas. Del exploit a la explotación, dos días.</li>
+<li><span class="crono-punto"></span><span class="crono-fecha">5 Nov</span><span class="crono-titulo">OpenSSH 10.6p2</span><span class="crono-nota">Patch, Alpine advisory and CVE</span></li>
+<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">5 Nov</span><span class="crono-titulo">Public exploit</span><span class="crono-nota">About four hours later</span></li>
+<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">7 Nov</span><span class="crono-titulo">Exploitation observed</span><span class="crono-nota">GreyNoise, on vulnerable sensors</span></li>
+<li class="hito"><span class="crono-punto"></span><span class="crono-fecha">9 Nov</span><span class="crono-titulo">Added to KEV</span><span class="crono-nota">CISA, deadline the 12th</span></li>
+<li class="crono-tramo">From patch to public exploit, hours. From exploit to exploitation, two days.</li>
 </ol>
-<figcaption>Calendario de SSHole según el seguimiento de GreyNoise y el registro de NVD. A diferencia de PHP2Shell, aquí no hay explotación antes del parche: la ventana la abrió la publicación.</figcaption>
+<figcaption>SSHole timeline according to GreyNoise's tracking and the NVD record. Unlike PHP2Shell, there was no exploitation before the patch here: publication opened the window.</figcaption>
 </figure>
 
-La nota CVSS 3.1 que publicó MITRE es **8.1**, con complejidad **alta** (`AC:H`). Es lo esperable: hacen
-falta varias condiciones que no dependen del atacante. Pero el registro de CISA en NVD tiene la parte
-que importa: SSVC con explotación **activa** e impacto técnico **total**. Es otro caso en que la nota
-CVSS dice poco de la urgencia, como pasaba con el [5.3 que también era un 9.8]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}).
+The CVSS 3.1 score MITRE published is **8.1**, with **high** complexity (`AC:H`). That's to be
+expected: several conditions are needed that don't depend on the attacker. But CISA's record in NVD has
+the part that matters: SSVC with **active** exploitation and **total** technical impact. It's another
+case where the CVSS score says little about urgency, as with the [5.3 that was also a 9.8]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}).
 
-El seguimiento público de GreyNoise da una idea de la escala. De unos **170 millones** de SYN al puerto
-22 en sus sensores, solo identifica un puñado de intentos de explotación, y una cadena de actividad
-posterior al acceso entre el **7 y el 8 de noviembre**, desde pocas direcciones y con un cliente
-Paramiko (HASSH `a2de0f306611e0957be704f5b0e35a82`). Lo que se ejecutó tras entrar es reconocimiento y
-preparación, y encaja con lo que se espera de una imagen Alpine de nube:
+GreyNoise's public tracking gives an idea of the scale. Out of some **170 million** SYNs to port 22 on
+its sensors, it identifies only a handful of exploitation attempts, and one chain of post-access
+activity between **7 and 8 November**, from a few addresses and with a Paramiko client (HASSH
+`a2de0f306611e0957be704f5b0e35a82`). What was run after getting in is reconnaissance and staging, and
+fits what you'd expect from an Alpine cloud image:
 
 ```text
 cat /etc/os-release
@@ -222,66 +224,66 @@ doas -n mkdir -p /opt/py3
 dd if=/dev/zero of=/tmp/wtest bs=1M count=5
 ```
 
-Dos cosas que señalar. Primero, no es un escaneo masivo; es una explotación **dirigida y escasa**, lo
-que hace el ruido de fondo de SSH todavía más útil como camuflaje. Segundo, el atacante usa
-**`doas -n`**: la opción no interactiva, que solo funciona si la cuenta puede escalar sin contraseña.
-Es justo lo que trae la cuenta `alpine`.
+Two things worth pointing out. First, this isn't mass scanning; it's **targeted and sparse**
+exploitation, which makes SSH background noise even more useful as camouflage. Second, the attacker
+uses **`doas -n`**: the non-interactive option, which only works if the account can escalate without a
+password. That's exactly what the `alpine` account comes with.
 
-## Qué deja en los logs {#telemetria}
+## What it leaves in the logs {#telemetria}
 
-**No he montado el laboratorio para este artículo**, así que no enseño líneas capturadas. Lo que sigue
-es el formato estándar de sshd para estos eventos, con direcciones de documentación, y es lo que Alpine
-dice que hay que buscar en `/var/log/messages`:
+**I haven't built a lab for this article**, so I'm not showing captured lines. What follows is sshd's
+standard format for these events, with documentation addresses, and it's what Alpine says to look for
+in `/var/log/messages`:
 
 ```text
 sshd[2481]: Failed password for alpine from 203.0.113.50 port 51734 ssh2
 sshd[2481]: Accepted password for alpine from 203.0.113.50 port 51734 ssh2
 ```
 
-Esto es todo. sshd no registra la longitud de la contraseña ni nada del fallo de `crypt()`, porque desde
-su punto de vista no ha fallado nada: la comparación salió bien. El problema es de diseño para quien
-detecta: **el evento malicioso y el legítimo son idénticos**. Lo que los separa es información que no
-está en la línea:
+That's all. sshd doesn't log the password length or anything about the `crypt()` failure, because from
+its point of view nothing failed: the comparison succeeded. For whoever is detecting, the problem is by
+design: **the malicious event and the legitimate one are identical**. What separates them is
+information that isn't in the line:
 
-| Pregunta | ¿Está en el log? | Dónde está |
+| Question | Is it in the log? | Where it is |
 |---|---|---|
-| ¿Esa cuenta tiene contraseña? | no | `/etc/shadow` del host |
-| ¿Esa cuenta suele entrar con contraseña o con clave? | no directamente | histórico de `Accepted password` frente a `Accepted publickey` |
-| ¿Hubo un intento fallido justo antes? | sí | la línea `Failed password` anterior |
-| ¿Qué hizo después? | no en sshd | auditd, historial, telemetría de procesos |
+| Does this account have a password? | no | the host's `/etc/shadow` |
+| Does this account usually log in with a password or a key? | not directly | history of `Accepted password` versus `Accepted publickey` |
+| Was there a failed attempt just before? | yes | the preceding `Failed password` line |
+| What did it do next? | not in sshd | auditd, shell history, process telemetry |
 
-Y una advertencia específica de Alpine y de los contenedores: **muchas veces no hay log**. Alpine usa
-el `syslogd` de BusyBox, que hay que tener arrancado; un contenedor con sshd suele no tener syslog
-alguno, y sshd solo escribe en la salida de error si se arrancó con `-e`. Antes de escribir una regla,
-comprueba que esas líneas existen en algún sitio.
+And a warning specific to Alpine and containers: **often there is no log**. Alpine uses BusyBox's
+`syslogd`, which has to be running; a container with sshd usually has no syslog at all, and sshd only
+writes to standard error if it was started with `-e`. Before writing a rule, check that those lines
+exist somewhere.
 
-## Detección {#deteccion}
+## Detection {#deteccion}
 
-Las tres reglas trabajan con lo que se puede tener: el log de autenticación de sshd y, si hay suerte,
-telemetría de procesos. Ninguna detecta el fallo en sí; detectan **sus consecuencias**.
+The three rules work with what you can realistically have: sshd's authentication log and, if you're
+lucky, process telemetry. None of them detects the flaw itself; they detect **its consequences**.
 
-| Regla | Fuente | Qué detecta | Fiabilidad | Ruido esperado |
+| Rule | Source | What it detects | Reliability | Expected noise |
 |---|---|---|---|---|
-| 1 — contraseña en cuenta sin contraseña | sshd | login imposible en condiciones normales | alta, si la lista es correcta | ninguno con un inventario bueno |
-| 2 — fallo y acierto seguidos | sshd, correlación | la secuencia de dos intentos | media | usuarios que se equivocan una vez |
-| 3 — `doas -n` | procesos | escalada sin contraseña | media | scripts de administración |
+| 1 — password on a passwordless account | sshd | a login impossible under normal conditions | high, if the list is correct | none with a good inventory |
+| 2 — failure then success | sshd, correlation | the two-attempt sequence | medium | users who mistype once |
+| 3 — `doas -n` | processes | passwordless escalation | medium | admin scripts |
 
-### Regla 1 — login por contraseña en una cuenta sin contraseña {#regla-cuenta}
+### Rule 1 — password login on a passwordless account {#regla-cuenta}
 
-La buena. Una cuenta con `*` en `shadow` **no puede** entrar con contraseña en un sistema sano. Si lo
-hace, o el sistema es vulnerable y la han usado, o alguien le puso contraseña sin que lo sepas. Las dos
-cosas merecen una alerta.
+The good one. An account with `*` in `shadow` **cannot** log in with a password on a healthy system. If
+it does, either the system is vulnerable and it's been used, or someone set a password on it without
+you knowing. Both deserve an alert.
 
 ```yaml
-title: Login SSH por contraseña en una cuenta que solo debería entrar con clave
+title: SSH password login on an account that should only log in with a key
 id: bcfcf94e-a72b-4cc0-b6cb-b178d22b4eff
 status: experimental
 description: |
-  Detecta un login SSH aceptado por contraseña en cuentas que, en Alpine y otros
-  sistemas con musl, no tienen contraseña ('*' en /etc/shadow). Con sshd sin PAM y
-  musl, CVE-2026-123158 (SSHole) permite entrar en esas cuentas con cualquier
-  contraseña de 257 a 1024 bytes. Ampliar la lista con las cuentas de solo clave
-  de cada entorno.
+  Detects an SSH login accepted by password on accounts that, on Alpine and other
+  musl-based systems, have no password ('*' in /etc/shadow). With sshd without PAM
+  and musl, CVE-2026-123158 (SSHole) allows logging into those accounts with any
+  password of 257 to 1024 bytes. Extend the list with each environment's key-only
+  accounts.
 references:
   - https://alpinelinux.org/posts/2026-11-05-openssh-password-authentication-bypass/
   - https://www.openssh.org/releasenotes.html#10.6p2
@@ -301,22 +303,22 @@ detection:
     - 'Accepted password for root '
   condition: keywords
 falsepositives:
-  - Una cuenta a la que alguien asignó contraseña sin documentarlo; también hay que investigarlo
+  - An account someone set a password on without documenting it; that needs investigating too
 level: high
 ```
 
-La lista de cuentas es la regla. `alpine` y `root` son los valores de serie, pero **en cada entorno hay
-que generar la lista real** de cuentas de solo clave. Se saca en un comando (está en la sección de
-mitigación) y en un SIEM se mantiene mejor como lista de búsqueda que dentro de la regla.
+The list of accounts is the rule. `alpine` and `root` are the stock values, but **in each environment
+you have to generate the real list** of key-only accounts. It comes out of one command (it's in the
+mitigation section) and in a SIEM it's easier to maintain as a lookup list than inside the rule.
 
-### Regla 2 — fallo y acierto seguidos {#regla-secuencia}
+### Rule 2 — failure then success {#regla-secuencia}
 
-La secuencia de dos intentos deja una forma reconocible: un `Failed password` y, segundos después, un
-`Accepted password` para la misma cuenta desde la misma IP. Uso el formato de correlación de Sigma, que
-necesita dos reglas base con nombre:
+The two-attempt sequence leaves a recognisable shape: a `Failed password` and, seconds later, an
+`Accepted password` for the same account from the same IP. I use Sigma's correlation format, which
+needs two named base rules:
 
 ```yaml
-title: sshd rechaza una contraseña
+title: sshd rejects a password
 name: sshd_failed_password
 id: a9909222-2d60-4a31-852e-6ecd6d9c0230
 status: experimental
@@ -329,7 +331,7 @@ detection:
   condition: keywords
 level: informational
 ---
-title: sshd acepta una contraseña
+title: sshd accepts a password
 name: sshd_accepted_password
 id: 41bbe853-438f-419a-95bf-d3ceb33519ad
 status: experimental
@@ -342,15 +344,15 @@ detection:
   condition: keywords
 level: informational
 ---
-title: Contraseña rechazada y aceptada seguidas para la misma cuenta y origen
+title: Password rejected then accepted for the same account and source
 id: 6330fee3-8a6e-47b3-9097-749d8ad38ce3
 status: experimental
 description: |
-  Un fallo de contraseña seguido de un acierto en menos de un minuto, misma cuenta
-  y misma IP de origen. Es la forma de la explotación de CVE-2026-123158 (SSHole),
-  que necesita un intento fallido antes del que entra. Por sí sola también la deja
-  una persona que se equivoca una vez; cobra valor en hosts con musl y sin PAM, o
-  sobre cuentas que normalmente entran con clave.
+  A password failure followed by a success within a minute, same account and same
+  source IP. It is the shape of CVE-2026-123158 (SSHole) exploitation, which needs
+  a failed attempt before the one that gets in. On its own, a person who mistypes
+  once leaves it too; it gains value on hosts with musl and no PAM, or on accounts
+  that normally log in with a key.
 references:
   - https://sshhole.com/
   - https://www.openwall.com/lists/oss-security/2026/11/09/27
@@ -370,28 +372,28 @@ correlation:
     - src_ip
   timespan: 1m
 falsepositives:
-  - Personas que se equivocan al escribir la contraseña una vez
+  - People who mistype their password once
 level: medium
 ```
 
-El `group-by` supone que el SIEM ya extrae `user` y `src_ip` de la línea de sshd, cosa que hacen casi
-todos los parsers de `auth.log`. Si no, la regla no correla nada.
+The `group-by` assumes the SIEM already extracts `user` and `src_ip` from the sshd line, which almost
+every `auth.log` parser does. If not, the rule correlates nothing.
 
-### Regla 3 — doas no interactivo {#regla-doas}
+### Rule 3 — non-interactive doas {#regla-doas}
 
-La que cubre lo que pasa después. `doas -n` falla si la cuenta necesita contraseña, así que un atacante
-lo usa para comprobar y aprovechar la escalada sin preguntar. En un servidor que nadie administra con
-`doas` desde scripts, es raro.
+The one that covers what happens next. `doas -n` fails if the account needs a password, so an attacker
+uses it to test for and exploit escalation without being prompted. On a server nobody administers with
+`doas` from scripts, it's rare.
 
 ```yaml
-title: Uso no interactivo de doas
+title: Non-interactive use of doas
 id: 2dafebd7-296b-40a2-9f4b-4f7fb31ad65c
 status: experimental
 description: |
-  Detecta doas ejecutado con -n (no interactivo), que solo funciona si la cuenta
-  puede escalar sin contraseña. Es la escalada que siguió a la explotación de
-  CVE-2026-123158 en las imágenes de nube de Alpine, donde la cuenta 'alpine' tiene
-  doas sin contraseña.
+  Detects doas run with -n (non-interactive), which only works if the account can
+  escalate without a password. It is the escalation that followed exploitation of
+  CVE-2026-123158 on Alpine cloud images, where the 'alpine' account has
+  passwordless doas.
 references:
   - https://sshole.events.greynoise.io/
 author: Fray García
@@ -409,53 +411,54 @@ detection:
     CommandLine|contains: ' -n '
   condition: selection
 falsepositives:
-  - Scripts de administración o despliegue que usan doas sin contraseña
+  - Admin or deployment scripts that use passwordless doas
 level: medium
 ```
 
-Necesita telemetría de procesos (auditd con reglas de `execve`, o un agente como el de Elastic). En un
-contenedor Alpine sin agente, no hay nada que mirar.
+It needs process telemetry (auditd with `execve` rules, or an agent such as Elastic's). In an Alpine
+container with no agent, there's nothing to look at.
 
-### Cómo se evaden estas reglas {#evasion}
+### How these rules are evaded {#evasion}
 
-**La Regla 1 depende de la lista.** Si el atacante apunta a una cuenta de solo clave que no está en la
-lista —la del proveedor de SFTP, la de un servicio—, no dispara. Por eso la lista tiene que salir del
-`shadow` de cada máquina, no de mi ejemplo.
+**Rule 1 depends on the list.** If the attacker targets a key-only account that isn't on the list — the
+SFTP supplier's, a service's — it doesn't fire. That's why the list has to come from each machine's
+`shadow`, not from my example.
 
-**La Regla 2 se rompe separando los intentos.** Si el intento fallido y el bueno llegan con más de un
-minuto de diferencia, o desde IP distintas, la correlación no los une. Ampliar la ventana sube el ruido.
+**Rule 2 breaks if the attempts are spread out.** If the failed attempt and the good one arrive more
+than a minute apart, or from different IPs, the correlation doesn't link them. Widening the window
+raises the noise.
 
-**La Regla 3 no ve a quien no use `doas -n`.** Un atacante que solo lea datos de la cuenta, o que use
-otra vía para escalar, pasa por debajo.
+**Rule 3 doesn't see anyone who doesn't use `doas -n`.** An attacker who only reads the account's data,
+or uses another route to escalate, slips underneath.
 
-**Sin log, no hay regla.** Es lo mismo que con PHP2Shell, pero peor: los contenedores con sshd son el
-caso más expuesto y el que menos registra. **Que no salte nada no significa que no haya pasado.** En
-este fallo, la certeza no está en el SIEM, está en la versión de OpenSSH y en `sshd -T`.
+**No log, no rule.** It's the same as with PHP2Shell, but worse: containers with sshd are the most
+exposed case and the one that logs least. **Nothing firing doesn't mean nothing happened.** With this
+flaw, certainty isn't in the SIEM; it's in the OpenSSH version and in `sshd -T`.
 
-## Mitigación y comprobación {#mitigacion}
+## Mitigation and checking {#mitigacion}
 
-La comprobación cabe en dos comandos, y es lo primero que haría en cualquier Alpine o contenedor con
-sshd. El primero lista las cuentas con `*` en `shadow`; el segundo, la configuración efectiva de sshd:
+The check fits in two commands, and it's the first thing I'd do on any Alpine host or container with
+sshd. The first lists the accounts with `*` in `shadow`; the second, sshd's effective configuration:
 
 ```bash
 awk -F: '$2 == "*" { print $1 }' /etc/shadow
 sshd -T | grep -Ei '^(usepam|passwordauthentication|permitrootlogin) '
 ```
 
-Si el primero devuelve alguna cuenta y el segundo dice `passwordauthentication yes` sin
-`usepam yes`, el sistema está expuesto hasta que se actualice. La salida del primero es, además, la
-lista de la Regla 1.
+If the first returns any account and the second says `passwordauthentication yes` without
+`usepam yes`, the system is exposed until it's updated. The output of the first is also the list for
+Rule 1.
 
-| Medida | Qué corta | Coste | Qué deja fuera |
+| Measure | What it cuts | Cost | What it leaves out |
 |---|---|---|---|
-| Actualizar `openssh` (10.6p2 o el paquete corregido de Alpine) **y reiniciar sshd** | el fallo entero | casi ninguno | sin reiniciar, el daemon viejo sigue corriendo |
-| `PasswordAuthentication no` | el fallo entero | nadie entra con contraseña | nada, si todo el mundo usa claves |
-| Quitar `doas` sin contraseña a la cuenta `alpine` | la escalada a root | hay que dar otra vía de administración | el acceso como `alpine` |
-| `PermitRootLogin prohibit-password` o `no` | el bypass directo sobre root | ninguno | otras cuentas con `*` |
+| Update `openssh` (10.6p2 or Alpine's fixed package) **and restart sshd** | the whole flaw | almost none | without a restart, the old daemon keeps running |
+| `PasswordAuthentication no` | the whole flaw | nobody logs in with a password | nothing, if everyone uses keys |
+| Remove passwordless `doas` from the `alpine` account | escalation to root | another admin route is needed | access as `alpine` |
+| `PermitRootLogin prohibit-password` or `no` | the direct bypass on root | none | other accounts with `*` |
 
-Las versiones corregidas de Alpine, según su aviso:
+Alpine's fixed versions, according to its advisory:
 
-| Rama | Paquete corregido |
+| Branch | Fixed package |
 |---|---|
 | edge | `10.6_p2-r0` |
 | 3.24 | `10.3_p1-r2` |
@@ -463,63 +466,63 @@ Las versiones corregidas de Alpine, según su aviso:
 | 3.22 | `10.0_p1-r11` |
 | 3.21 | `9.9_p2-r1` |
 
-Para las ramas sin soporte (3.16 a 3.20) Alpine también publicó paquetes, pero un sistema en una rama
-sin soporte tiene más problemas que este. En contenedores, **actualizar el paquete no sirve si nadie
-reconstruye la imagen**: hay que subir la imagen base y volver a desplegar.
+For unsupported branches (3.16 to 3.20) Alpine also published packages, but a system on an unsupported
+branch has bigger problems than this one. In containers, **updating the package is useless if nobody
+rebuilds the image**: you have to bump the base image and redeploy.
 
-Una advertencia, porque es la tentación obvia: cambiar el `*` por `!` (cuenta bloqueada) corta el fallo,
-pero en sshd sin PAM una cuenta bloqueada **tampoco puede entrar con clave**. Si la cuenta se usa con
-clave, te dejas fuera. `PasswordAuthentication no` es el cambio limpio.
+A warning, because it's the obvious temptation: changing the `*` to `!` (locked account) stops the
+flaw, but on sshd without PAM a locked account **can't log in with a key either**. If the account is
+used with a key, you lock yourself out. `PasswordAuthentication no` is the clean change.
 
-Y lo de siempre: el parche cierra la puerta, no echa a quien entró. Un Alpine con sshd expuesto entre el
-5 de noviembre y la actualización hay que revisarlo: logins por contraseña en cuentas de solo clave,
-claves nuevas en `authorized_keys`, servicios nuevos en `/etc/init.d` y cambios en `/etc/hosts`.
+And the usual point: the patch shuts the door, it doesn't throw out whoever got in. An Alpine host with
+sshd exposed between 5 November and the update needs reviewing: password logins on key-only accounts,
+new keys in `authorized_keys`, new services in `/etc/init.d` and changes to `/etc/hosts`.
 
-## Conclusiones {#conclusiones}
+## Conclusions {#conclusiones}
 
-1. SSHole no es un fallo de memoria ni un exploit sofisticado: es un asterisco que significa dos cosas.
-   En `shadow`, «sin contraseña»; en el `crypt()` de musl, «error». sshd sin PAM los comparaba.
-2. Solo afecta a musl sin PAM, pero esa combinación es la de Alpine, y Alpine está debajo de muchísimas
-   imágenes Docker. El riesgo para una pyme está en el contenedor con sshd que nadie recuerda.
-3. El log de un login con SSHole es idéntico al de un login legítimo. **La detección necesita contexto**:
-   saber qué cuentas no tienen contraseña. Sin inventario, no hay regla que valga.
-4. La señal más fiable es un `Accepted password` en una cuenta de solo clave. La secuencia fallo-acierto
-   y el `doas -n` posterior son señales de apoyo.
-5. Para saber si estás expuesto no hace falta un SIEM: bastan dos comandos. La certeza está en la
-   versión de OpenSSH y en `sshd -T`, no en la ausencia de alertas.
+1. SSHole isn't a memory bug or a sophisticated exploit: it's an asterisk that means two things. In
+   `shadow`, "no password"; in musl's `crypt()`, "error". sshd without PAM was comparing them.
+2. It only affects musl without PAM, but that combination is Alpine's, and Alpine sits underneath a huge
+   number of Docker images. The risk for a small business lies in the container with sshd that nobody
+   remembers.
+3. The log of an SSHole login is identical to that of a legitimate login. **Detection needs context**:
+   knowing which accounts have no password. Without an inventory, no rule is any use.
+4. The most reliable signal is an `Accepted password` on a key-only account. The failure-then-success
+   sequence and the subsequent `doas -n` are supporting signals.
+5. You don't need a SIEM to know whether you're exposed: two commands are enough. Certainty lies in the
+   OpenSSH version and in `sshd -T`, not in the absence of alerts.
 
-## Limitaciones {#limitaciones}
+## Limitations {#limitaciones}
 
-**Este artículo es un análisis de fuentes públicas, no un laboratorio propio.** No he reproducido el
-fallo. Hay un laboratorio público en Docker (`leonjza/sshhole-lab`) y repetir este análisis sobre él,
-con Elastic recogiendo los logs, es el siguiente paso natural; hasta entonces, las líneas de log que
-enseño son el **formato estándar de sshd**, no eventos capturados de una explotación, y las direcciones
-IP son de documentación.
+**This article is an analysis of public sources, not my own lab.** I haven't reproduced the flaw.
+There's a public Docker lab (`leonjza/sshhole-lab`) and repeating this analysis on it, with Elastic
+collecting the logs, is the natural next step; until then, the log lines I show are **sshd's standard
+format**, not events captured from an exploitation, and the IP addresses are documentation addresses.
 
-El mecanismo lo explico según el aviso de Alpine, el sitio del investigador y el diff del parche. El
-detalle de por qué hacen falta dos intentos (la caché de la sal) lo citan el investigador y Medcrypt; no
-lo he verificado en el código. Los datos de explotación —fechas, comandos, HASSH— son de la página de
-seguimiento de GreyNoise, que avisa de que no puede confirmar desde fuera si cada login usó el bypass o
-una contraseña real. Los cuento como los publica, sin verificarlos por mi cuenta.
+I explain the mechanism based on Alpine's advisory, the researcher's site and the patch diff. The
+detail of why two attempts are needed (the salt cache) is cited by the researcher and by Medcrypt; I
+haven't verified it in the code. The exploitation data — dates, commands, HASSH — comes from GreyNoise's
+tracking page, which warns that it can't confirm from the outside whether each login used the bypass or
+a real password. I report them as published, without verifying them myself.
 
-Las tres reglas **no están probadas contra telemetría**, ni de laboratorio ni de producción, y no las he
-pasado por `sigma check` para este artículo. La Regla 2 usa el formato de correlación de Sigma, que no
-todos los backends convierten. El `logsource` y los nombres de campo (`user`, `src_ip`) dependen de cómo
-parsee cada SIEM los logs de sshd. Hay que probarlas en modo observación antes de desplegarlas.
+The three rules **haven't been tested against telemetry**, either lab or production, and I haven't run
+them through `sigma check` for this article. Rule 2 uses Sigma's correlation format, which not every
+backend converts. The `logsource` and the field names (`user`, `src_ip`) depend on how each SIEM parses
+sshd's logs. They need testing in observation mode before deployment.
 
-## Referencias {#referencias}
+## References {#referencias}
 
 <ol class="refs">
-<li><a href="https://alpinelinux.org/posts/2026-11-05-openssh-password-authentication-bypass/">Security advisory: openssh-server password authentication bypass</a>. Alpine Linux, 5 de noviembre de 2026.</li>
+<li><a href="https://alpinelinux.org/posts/2026-11-05-openssh-password-authentication-bypass/">Security advisory: openssh-server password authentication bypass</a>. Alpine Linux, 5 November 2026.</li>
 <li><a href="https://www.openssh.org/releasenotes.html#10.6p2">OpenSSH 10.6p2 release notes</a>. OpenSSH.</li>
 <li><a href="https://github.com/openssh/openssh-portable/commit/4353fdc43ef646c43a8dda7025cc1a898caf1482">avoid password authn bypass (commit 4353fdc)</a>. Damien Miller, openssh-portable.</li>
 <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-123158">CVE-2026-123158</a>. NIST National Vulnerability Database.</li>
 <li><a href="https://sshhole.com/">*sshole</a>. Özgün Kültekin, Wakefield.</li>
-<li><a href="https://www.openwall.com/lists/oss-security/2026/11/09/27">Re: "sshole": password authentication bypass: OpenSSH + musl libc</a>. Vidya Murthy (Medcrypt), oss-security, 9 de noviembre de 2026.</li>
-<li><a href="https://sshole.events.greynoise.io/">SSHole (CVE-2026-123158) — seguimiento de explotación</a>. GreyNoise.</li>
-<li><a href="https://github.com/leonjza/sshhole-lab">sshhole-lab</a>. Laboratorio en Docker, leonjza.</li>
-<li><a href="https://github.com/panubo/docker-sshd/issues/93">docker-sshd: CVE-2026-123158</a>. Incidencia en GitHub, 7 de noviembre de 2026.</li>
+<li><a href="https://www.openwall.com/lists/oss-security/2026/11/09/27">Re: "sshole": password authentication bypass: OpenSSH + musl libc</a>. Vidya Murthy (Medcrypt), oss-security, 9 November 2026.</li>
+<li><a href="https://sshole.events.greynoise.io/">SSHole (CVE-2026-123158) — exploitation tracking</a>. GreyNoise.</li>
+<li><a href="https://github.com/leonjza/sshhole-lab">sshhole-lab</a>. Docker lab, leonjza.</li>
+<li><a href="https://github.com/panubo/docker-sshd/issues/93">docker-sshd: CVE-2026-123158</a>. GitHub issue, 7 November 2026.</li>
 <li><a href="https://github.com/coollabsio/coolify/discussions/12484">Harden Alpine SSH installation against CVE-2026-123158 (SSHole)</a>. Coolify, GitHub Discussions.</li>
 <li><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-123158">Known Exploited Vulnerabilities Catalog</a>. CISA.</li>
-<li><a href="https://sigmahq.io/">SigmaHQ</a>. Especificación del formato de reglas y de correlaciones.</li>
+<li><a href="https://sigmahq.io/">SigmaHQ</a>. Rule and correlation format specification.</li>
 </ol>
