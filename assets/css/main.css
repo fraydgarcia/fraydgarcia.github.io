@@ -110,6 +110,8 @@ a{color:inherit}
 .facts div + div{padding-left:20px;border-left:1px solid var(--rule)}
 .facts dt{font-size:13px;font-weight:600}
 .facts dd{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+.facts dd a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--rule)}
+.facts dd a:hover{color:var(--ink);text-decoration-color:var(--ink)}
 
 /* ── Home: featured + research list ─────────────────────────── */
 .featured{
