@@ -8,6 +8,9 @@ layout: default
   <header class="post-hero">
     <p class="eyebrow"><a href="{{ '/research/' | relative_url }}">Research</a></p>
     <h1>{{ page.title }}</h1>
+    <figure class="post-cover">
+      <img src="{{ '/assets/img/covers/' | append: page.slug | append: '.png' | relative_url }}" alt="" width="1600" height="1000">
+    </figure>
   </header>
 
   <div class="post-grid">
