@@ -115,36 +115,36 @@ apuntar primero a una IP pública y luego a una interna. El resultado es el mism
 <svg viewBox="0 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama de la cadena: el atacante llama al endpoint de prueba de webhooks; el servidor de MLflow sigue una redirección al endpoint de metadatos en 169.254.169.254 y devuelve al atacante las credenciales de la instancia">
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#6F7376"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#5E5D59"/>
     </marker>
   </defs>
-  <g font-family="'Inter', sans-serif" font-size="12" fill="#0A0A0A">
-    <rect x="20" y="112" width="150" height="56" rx="3" fill="none" stroke="#B9BEC2"/>
+  <g font-family="'Instrument Sans', sans-serif" font-size="12" fill="#141413">
+    <rect x="20" y="112" width="150" height="56" rx="3" fill="none" stroke="#C9C6BA"/>
     <text x="95" y="136" text-anchor="middle">Atacante</text>
-    <text x="95" y="153" text-anchor="middle" font-size="10" fill="#6F7376">sin credenciales</text>
+    <text x="95" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">sin credenciales</text>
 
-    <rect x="330" y="112" width="170" height="56" rx="3" fill="none" stroke="#6B5D40" stroke-width="1.5"/>
+    <rect x="330" y="112" width="170" height="56" rx="3" fill="none" stroke="#B5532F" stroke-width="1.5"/>
     <text x="415" y="136" text-anchor="middle">Servidor MLflow</text>
-    <text x="415" y="153" text-anchor="middle" font-size="10" fill="#6F7376">rol de instancia asignado</text>
+    <text x="415" y="153" text-anchor="middle" font-size="10" fill="#5E5D59">rol de instancia asignado</text>
 
-    <rect x="690" y="112" width="190" height="56" rx="3" fill="none" stroke="#B9BEC2"/>
+    <rect x="690" y="112" width="190" height="56" rx="3" fill="none" stroke="#C9C6BA"/>
     <text x="785" y="132" text-anchor="middle">169.254.169.254</text>
-    <text x="785" y="149" text-anchor="middle" font-size="10" fill="#6F7376">endpoint de metadatos</text>
+    <text x="785" y="149" text-anchor="middle" font-size="10" fill="#5E5D59">endpoint de metadatos</text>
   </g>
-  <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5C6166">
-    <line x1="170" y1="130" x2="326" y2="130" stroke="#6F7376" marker-end="url(#ar)"/>
+  <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#3D3D3A">
+    <line x1="170" y1="130" x2="326" y2="130" stroke="#5E5D59" marker-end="url(#ar)"/>
     <text x="248" y="122" text-anchor="middle">1 · POST /webhooks/{id}/test</text>
 
-    <line x1="500" y1="130" x2="686" y2="130" stroke="#6F7376" marker-end="url(#ar)"/>
+    <line x1="500" y1="130" x2="686" y2="130" stroke="#5E5D59" marker-end="url(#ar)"/>
     <text x="593" y="122" text-anchor="middle">2 · sigue el 302</text>
 
-    <line x1="686" y1="150" x2="500" y2="150" stroke="#6F7376" marker-end="url(#ar)"/>
+    <line x1="686" y1="150" x2="500" y2="150" stroke="#5E5D59" marker-end="url(#ar)"/>
     <text x="593" y="166" text-anchor="middle">3 · credenciales STS</text>
 
-    <line x1="326" y1="150" x2="170" y2="150" stroke="#6F7376" marker-end="url(#ar)"/>
+    <line x1="326" y1="150" x2="170" y2="150" stroke="#5E5D59" marker-end="url(#ar)"/>
     <text x="248" y="166" text-anchor="middle">4 · cuerpo reflejado</text>
   </g>
-  <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#6F7376">
+  <g font-family="'JetBrains Mono', monospace" font-size="10" fill="#5E5D59">
     <text x="20" y="210">CVE-2026-64849 · CWE-918 · SSRF DE LECTURA COMPLETA · SIN AUTENTICAR</text>
   </g>
 </svg>

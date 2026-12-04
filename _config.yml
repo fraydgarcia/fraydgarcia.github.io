@@ -1,20 +1,18 @@
 title: "Fray García"
-description: "Administrador de sistemas orientado a Blue Team / SOC: detección y análisis de logs sobre una base de Linux, Windows, redes y Active Directory. Lanzarote."
+description: "Offensive security research on cloud and AI, written up with the detection that catches it. One writeup a month: the attack, then what it leaves in CloudTrail, GuardDuty and Sigma."
 author: "Fray García"
 url: "https://fraydgarcia.github.io"
-lang: es
+lang: en
 
-# Los artículos viven en /research/<slug>/
+# Research articles live at /research/<slug>/
 permalink: /research/:title/
 
-# Los writeups viven en /writeups/<slug>/
+# Writeups live at /writeups/<slug>/ (not rendered yet)
 collections:
   writeups:
     output: false
     permalink: /writeups/:name/
 
-# Formato de fecha en español, resuelto en las plantillas
-date_format: "%-d de %B de %Y"
 
 markdown: kramdown
 kramdown:
@@ -33,6 +31,7 @@ defaults:
       type: "posts"
     values:
       layout: "research"
+      lang: "es"   # existing articles are written in Spanish; set lang: en on translated ones
   - scope:
       path: ""
       type: "writeups"

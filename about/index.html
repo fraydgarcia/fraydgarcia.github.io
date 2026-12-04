@@ -1,0 +1,96 @@
+---
+layout: default
+title: About
+description: "Fray García: systems administrator moving into offensive security research on cloud and AI, with detection as the differentiator."
+---
+
+<section class="wrap page-head page-head--portrait">
+  <img class="portrait" src="{{ '/assets/img/fray-garcia.jpg' | relative_url }}" alt="Portrait of Fray García" width="200" height="200">
+  <p class="eyebrow">About &amp; portfolio</p>
+  <h1>Sysadmin by trade, attacker by practice, defender by goal</h1>
+  <p class="lede">
+    I run Linux and Windows systems, networks and Active Directory for a living. My research goes
+    after cloud and AI systems, and every piece ends where an attack becomes visible: in the logs.
+  </p>
+</section>
+
+<section class="wrap section">
+  <div class="about-grid">
+    <h2>What I work on</h2>
+    <div class="prose">
+      <p>
+        My focus is <strong>offensive security research on cloud and AI</strong>: IAM privilege
+        escalation, SSRF against instance metadata (IMDS), cross-account role abuse, and the new attack
+        surface that agents and MCP servers bring with them, from prompt injection to tool abuse.
+      </p>
+      <p>
+        What I try to add is <strong>offense-informed detection</strong>. I reproduce the attack in a lab
+        first, then read what it really leaves in CloudTrail, GuardDuty or endpoint telemetry, and only
+        then write the rule. A detection written by someone who has run the attack tends to look for the
+        right thing.
+      </p>
+      <p>
+        I publish one writeup a month with that shape: the attack, then the detection. The rules end up
+        in a public <a href="https://github.com/fraydgarcia/detection-rules">detection-rules</a>
+        repository in Sigma format, validated in CI.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="about-grid">
+    <h2>Background</h2>
+    <div class="prose">
+      <p>
+        I work as a systems administrator: Linux and Windows servers, networking, Active Directory,
+        Microsoft 365, monitoring and the daily support that keeps a business running. From operations I
+        keep one idea: a system isn't finished when it boots, it's finished when someone can understand
+        it, run it and get through a bad afternoon with it.
+      </p>
+      <p>
+        On the offensive side I train on Hack The Box, where I'm in the <strong>Ruby Tier, the top 5%
+        of players worldwide</strong>: enumeration, web exploitation, privilege escalation, pivoting and
+        Active Directory attacks such as ACL abuse, Kerberoasting and DCSync.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="about-grid">
+    <h2>Certification path</h2>
+    <dl class="kv">
+      <dt>Now</dt><dd><strong>AWS Certified Cloud Practitioner (CLF-C02)</strong>, exam planned for January 2027</dd>
+      <dt>Feb – May 2027</dt><dd>AWS Certified Solutions Architect – Associate (SAA-C03)</dd>
+      <dt>Jun – Nov 2027</dt><dd>HTB Certified Penetration Testing Specialist (CPTS)</dd>
+      <dt>Then · cloud</dt><dd>Offensive AWS: flAWS.cloud, then CloudGoat and Pacu, then the ARTE (AWS Red Team Expert) certification</dd>
+      <dt>Then · AI</dt><dd>HTB Academy <em>AI Red Teamer</em> path, plus my own research on agent and MCP security</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="about-grid">
+    <h2>Toolbox</h2>
+    <dl class="kv">
+      <dt>Offensive</dt><dd>nmap, Burp Suite, ffuf, gobuster, Metasploit, netcat, Pacu</dd>
+      <dt>Cloud</dt><dd>AWS (IAM, STS, EC2, IMDSv2, CloudTrail, GuardDuty), AWS CLI</dd>
+      <dt>Detection</dt><dd>Sigma, Elastic, Suricata, Sysmon, Windows event logs, MITRE ATT&amp;CK</dd>
+      <dt>Systems</dt><dd>Linux, Windows Server, Active Directory, Entra ID, Intune, Docker, Zabbix</dd>
+      <dt>Code</dt><dd>Python, Bash, PowerShell, GitHub Actions</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="wrap section" id="contact">
+  <div class="about-grid">
+    <h2>Contact</h2>
+    <dl class="kv">
+      <dt>Email</dt><dd><a href="mailto:fraydgarcia@proton.me">fraydgarcia@proton.me</a></dd>
+      <dt>GitHub</dt><dd><a href="https://github.com/fraydgarcia">github.com/fraydgarcia</a></dd>
+      <dt>LinkedIn</dt><dd><a href="https://linkedin.com/in/fraineltomas">in/fraineltomas</a></dd>
+      <dt>Based in</dt><dd>Lanzarote, Spain · English and Spanish</dd>
+    </dl>
+  </div>
+</section>
