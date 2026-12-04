@@ -32,7 +32,7 @@ defaults:
       type: "posts"
     values:
       layout: "research"
-      lang: "es"   # existing articles are written in Spanish; set lang: en on translated ones
+      lang: "en"   # set lang: es on an article written in Spanish to show the notice
   - scope:
       path: ""
       type: "writeups"

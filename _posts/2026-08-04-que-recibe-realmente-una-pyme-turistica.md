@@ -7,7 +7,7 @@ lead: "A multi-service honeypot posing as a holiday accommodation business in La
 description: "Results from seven weeks of capture with a T-Pot honeypot simulating the infrastructure of a small hotel business: the volume, origin and nature of the attacks it received."
 stack: "T-Pot · Cowrie · Dionaea · Sentrypeer · H0neytr4p · Tanner · Suricata · Elastic"
 author: "Fray García"
-image: "/assets/img/og/honeypot-pyme.png"
+image: "/assets/img/og/que-recibe-realmente-una-pyme-turistica.png"
 toc:
   - title: "Introduction"
     id: introduccion

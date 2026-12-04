@@ -14,5 +14,5 @@ Source Serif 4, JetBrains Mono, all SIL OFL via Google Fonts).
 - `about/` — about and portfolio
 - `assets/css/main.css` — the whole theme
 
-Articles are written in Spanish for now (`lang: es` by default in `_config.yml`); set `lang: en`
-in the front matter of a translated article to drop the Spanish notice.
+Articles are in English (`lang: en` by default in `_config.yml`); set `lang: es` in the front
+matter of an article written in Spanish to show a language notice and the ES marker.

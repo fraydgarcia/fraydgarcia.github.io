@@ -46,6 +46,7 @@ toc:
     id: limitaciones
   - title: "References"
     id: referencias
+image: "/assets/img/og/sshole-el-asterisco-que-abre-la-puerta.png"
 ---
 
 ## Introduction {#introduccion}

@@ -40,6 +40,7 @@ toc:
     id: limitaciones
   - title: "References"
     id: referencias
+image: "/assets/img/og/el-ssrf-de-mlflow-y-por-que-cisa-le-dio-14-dias.png"
 ---
 
 ## Introduction {#introduccion}
