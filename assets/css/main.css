@@ -181,6 +181,12 @@ a.card:hover{border-color:var(--ink)}
 .kv a{text-underline-offset:3px;text-decoration-color:var(--rule)}
 .kv a:hover{text-decoration-color:var(--ink)}
 
+.worklist{list-style:none;border-top:1px solid var(--rule)}
+.worklist li{display:flex;flex-direction:column;gap:4px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.worklist a{font-size:17px;font-weight:600;letter-spacing:-.01em;line-height:1.35;text-decoration:none}
+.worklist a:hover{text-decoration:underline;text-underline-offset:4px}
+.worklist span{font-size:13px;color:var(--muted)}
+
 /* ══════════════════════════════════════════════════════════════
    ARTICLE
    ══════════════════════════════════════════════════════════════ */

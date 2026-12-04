@@ -1,41 +1,17 @@
 ---
 layout: default
 title: About
-description: "Fray García: systems administrator moving into offensive security research on cloud and AI, with detection as the differentiator."
+description: "Fray García: systems administrator and independent security researcher working on offensive cloud and AI security, and on the detections that catch those attacks."
 ---
 
 <section class="wrap page-head page-head--portrait">
   <img class="portrait" src="{{ '/assets/img/fray-garcia.jpg' | relative_url }}" alt="Portrait of Fray García" width="200" height="200">
-  <p class="eyebrow">About &amp; portfolio</p>
-  <h1>Sysadmin by trade, attacker by practice, defender by goal</h1>
+  <p class="eyebrow">About</p>
+  <h1>Fray García</h1>
   <p class="lede">
-    I run Linux and Windows systems, networks and Active Directory for a living. My research goes
-    after cloud and AI systems, and every piece ends where an attack becomes visible: in the logs.
+    Systems administrator and independent security researcher, focused on offensive cloud and AI
+    security — IAM, instance metadata, agents and MCP — and on the detections that catch those attacks.
   </p>
-</section>
-
-<section class="wrap section">
-  <div class="about-grid">
-    <h2>What I work on</h2>
-    <div class="prose">
-      <p>
-        My focus is <strong>offensive security research on cloud and AI</strong>: IAM privilege
-        escalation, SSRF against instance metadata (IMDS), cross-account role abuse, and the new attack
-        surface that agents and MCP servers bring with them, from prompt injection to tool abuse.
-      </p>
-      <p>
-        What I try to add is <strong>offense-informed detection</strong>. I reproduce the attack in a lab
-        first, then read what it really leaves in CloudTrail, GuardDuty or endpoint telemetry, and only
-        then write the rule. A detection written by someone who has run the attack tends to look for the
-        right thing.
-      </p>
-      <p>
-        I publish one writeup a month with that shape: the attack, then the detection. The rules end up
-        in a public <a href="https://github.com/fraydgarcia/detection-rules">detection-rules</a>
-        repository in Sigma format, validated in CI.
-      </p>
-    </div>
-  </div>
 </section>
 
 <section class="wrap section">
@@ -43,18 +19,16 @@ description: "Fray García: systems administrator moving into offensive security
     <h2>Background</h2>
     <div class="prose">
       <p>
-        I work as a systems administrator: Linux and Windows servers, networking, Active Directory,
-        Microsoft 365, monitoring and the daily support that keeps a business running. From operations I
-        keep one idea: a system isn't finished when it boots, it's finished when someone can understand
-        it, run it and get through a bad afternoon with it.
+        I work as a systems administrator in Lanzarote, Spain: Linux and Windows servers, networking,
+        Active Directory and Microsoft 365. Before cloud, most of my offensive practice was against
+        Active Directory, and it shaped how I look at the cloud: ACL abuse, Kerberoasting and DCSync are
+        the on-prem cousins of IAM privilege escalation, so permission graphs are the first thing I read
+        in an account.
       </p>
       <p>
-        Hack The Box is where I keep the offensive side sharp: I reached the <strong>Ruby Tier in Season 12</strong>,
-        hold the <strong>Pro Hacker</strong> rank and have owned 71 machines
-        (<a href="https://profile.hackthebox.com/profile/019cb2be-4437-7218-be1c-925201e0ae6d">profile</a>). Most of that time goes into what carries over to the cloud:
-        chaining small misconfigurations into real access, and abusing permissions that were granted too
-        widely. Active Directory attacks like ACL abuse, Kerberoasting and DCSync are the on-prem cousins
-        of IAM privilege escalation, and they're why permission graphs are the first thing I look at.
+        My research follows one rule I call <strong>offense-informed detection</strong>: reproduce the
+        attack in a lab, read what it really leaves in CloudTrail, GuardDuty or endpoint telemetry, and
+        only then write the rule. I publish one piece a month with that shape.
       </p>
     </div>
   </div>
@@ -62,27 +36,17 @@ description: "Fray García: systems administrator moving into offensive security
 
 <section class="wrap section">
   <div class="about-grid">
-    <h2>Certification path</h2>
-    <dl class="kv">
-      <dt>Now</dt><dd><strong>AWS Certified Cloud Practitioner (CLF-C02)</strong>, exam planned for January 2027</dd>
-      <dt>Feb – May 2027</dt><dd>AWS Certified Solutions Architect – Associate (SAA-C03)</dd>
-      <dt>Jun – Nov 2027</dt><dd>HTB Certified Penetration Testing Specialist (CPTS)</dd>
-      <dt>Then · cloud</dt><dd>Offensive AWS: flAWS.cloud, then CloudGoat and Pacu, then the ARTE (AWS Red Team Expert) certification</dd>
-      <dt>Then · AI</dt><dd>HTB Academy <em>AI Red Teamer</em> path, plus my own research on agent and MCP security</dd>
-    </dl>
-  </div>
-</section>
-
-<section class="wrap section">
-  <div class="about-grid">
-    <h2>Toolbox</h2>
-    <dl class="kv">
-      <dt>Offensive</dt><dd>nmap, Burp Suite, ffuf, gobuster, Metasploit, netcat, Pacu</dd>
-      <dt>Cloud</dt><dd>AWS (IAM, STS, EC2, IMDSv2, CloudTrail, GuardDuty), AWS CLI</dd>
-      <dt>Detection</dt><dd>Sigma, Elastic, Suricata, Sysmon, Windows event logs, MITRE ATT&amp;CK</dd>
-      <dt>Systems</dt><dd>Linux, Windows Server, Active Directory, Entra ID, Intune, Docker, Zabbix</dd>
-      <dt>Code</dt><dd>Python, Bash, PowerShell, GitHub Actions</dd>
-    </dl>
+    <h2>Selected work</h2>
+    <div>
+      <ul class="worklist">
+        {% for post in site.posts limit: 5 %}
+        <li><a href="{{ post.url | relative_url }}">{{ post.title }}</a><span>{{ post.date | date: "%b %Y" }}{% if post.lang == 'es' %} · Spanish{% endif %}</span></li>
+        {% endfor %}
+        <li><a href="https://github.com/fraydgarcia/detection-rules">detection-rules</a><span>Sigma rules from every article, validated in CI</span></li>
+        <li><a href="{{ '/research/que-recibe-realmente-una-pyme-turistica/' | relative_url }}">An instrumented honeypot for a small tourist business</a><span>T-Pot, Cowrie, Suricata, Elastic</span></li>
+      </ul>
+      <p style="margin-top:20px"><a class="text-link" href="{{ '/research/' | relative_url }}">All research →</a></p>
+    </div>
   </div>
 </section>
 
@@ -92,9 +56,7 @@ description: "Fray García: systems administrator moving into offensive security
     <dl class="kv">
       <dt>Email</dt><dd><a href="mailto:fraydgarcia@proton.me">fraydgarcia@proton.me</a></dd>
       <dt>GitHub</dt><dd><a href="https://github.com/fraydgarcia">github.com/fraydgarcia</a></dd>
-      <dt>Hack The Box</dt><dd><a href="https://profile.hackthebox.com/profile/019cb2be-4437-7218-be1c-925201e0ae6d">HTB profile</a></dd>
       <dt>LinkedIn</dt><dd><a href="https://linkedin.com/in/fraineltomas">in/fraineltomas</a></dd>
-      <dt>Based in</dt><dd>Lanzarote, Spain · English and Spanish</dd>
     </dl>
   </div>
 </section>
