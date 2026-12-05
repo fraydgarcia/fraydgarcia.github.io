@@ -15,15 +15,18 @@ description: "Offensive security research on cloud and AI, and analyses of explo
 
 <section class="wrap section">
   {% if site.posts.size > 0 %}
-  <ul class="index">
+  <ul class="grid">
     {% for post in site.posts %}
     <li>
-      <a href="{{ post.url | relative_url }}">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
-        <span class="title">{{ post.title }}{% if post.lang == 'es' %}<span class="lang" title="Written in Spanish">ES</span>{% endif %}
-          {% if post.lead %}<span class="sub">{{ post.lead | truncatewords: 34 }}</span>{% endif %}
+      <a class="tile" href="{{ post.url | relative_url }}">
+        <span class="tile__meta">
+          <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
+          {% if post.lang == 'es' %}<span class="lang" title="Written in Spanish">ES</span>{% endif %}
         </span>
-        <span class="tag">{{ post.stack | split: " · " | slice: 0, 3 | join: " · " }}</span>
+        <span class="tile__art"><img src="{{ '/assets/img/covers/' | append: post.slug | append: '.png' | relative_url }}" alt="" loading="{% if forloop.index > 3 %}lazy{% else %}eager{% endif %}" width="1600" height="1000"></span>
+        <span class="tile__title">{{ post.title }}</span>
+        {% if post.lead %}<span class="tile__sub">{{ post.lead | strip_html | truncatewords: 22 }}</span>{% endif %}
+        <span class="tile__tags">{{ post.stack | split: " · " | slice: 0, 3 | join: " · " }}</span>
       </a>
     </li>
     {% endfor %}
