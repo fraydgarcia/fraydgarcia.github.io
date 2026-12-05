@@ -5,6 +5,7 @@ date: 2026-10-06
 lang: en
 author: "Fray García"
 image: "/assets/img/og/fortimail-el-correo-sale-por-el-archivado.png"
+cover_motif: "envelope"
 lead: "CVE-2026-104286 is an unauthenticated path traversal in FortiMail's IBE portal, exploited before a patch existed. The eye-catching part is the persistence via ld.so.preload. The part that's useful for detection is something else: a log line in which the attacker sets up an archive account that sends the mail to their server."
 description: "Defensive analysis of CVE-2026-104286 in FortiMail: what the IBE portal is, the exploitation chain according to Fortinet's indicators, four Sigma rules built on the published log lines and why the recommended mitigation clashes with what the product is for."
 stack: "CVE-2026-104286 · FortiMail · CWE-22 · CWE-158 · Sigma · Syslog · CISA KEV"

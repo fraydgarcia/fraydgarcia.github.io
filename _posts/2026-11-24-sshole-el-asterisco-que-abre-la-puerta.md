@@ -47,6 +47,7 @@ toc:
   - title: "References"
     id: referencias
 image: "/assets/img/og/sshole-el-asterisco-que-abre-la-puerta.png"
+cover_motif: "asterisk"
 ---
 
 ## Introduction {#introduccion}

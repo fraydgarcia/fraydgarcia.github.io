@@ -8,6 +8,7 @@ description: "Results from seven weeks of capture with a T-Pot honeypot simulati
 stack: "T-Pot · Cowrie · Dionaea · Sentrypeer · H0neytr4p · Tanner · Suricata · Elastic"
 author: "Fray García"
 image: "/assets/img/og/que-recibe-realmente-una-pyme-turistica.png"
+cover_motif: "honeycomb"
 toc:
   - title: "Introduction"
     id: introduccion

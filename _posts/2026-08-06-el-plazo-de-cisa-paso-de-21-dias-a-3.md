@@ -5,6 +5,7 @@ date: 2026-08-06
 lang: en
 author: "Fray García"
 image: "/assets/img/og/el-plazo-de-cisa-paso-de-21-dias-a-3.png"
+cover_motif: "hourglass"
 lead: "For three years, almost everything added to the KEV catalogue came with 21 days to patch. In 2026 that number has collapsed to 3. The entire catalogue — 1,660 entries — shows it month by month."
 description: "Analysis of CISA's full Known Exploited Vulnerabilities catalogue: how the remediation deadline went from a stable 21-day standard to a median of 3 in 2026, what changed with BOD 26-04 and what it means for a small team."
 stack: "CISA KEV · BOD 26-04 · SSVC · Python · curl"

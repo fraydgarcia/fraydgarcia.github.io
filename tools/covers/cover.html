@@ -1,22 +1,24 @@
 <!DOCTYPE html>
 <!--
-  Generative cover art for research articles.
-  Same slug → same picture. Rendered to PNG with headless Edge/Chrome by render.ps1.
+  Editorial collage covers for research articles: flat colour fields, torn paper, halftone and
+  speckle textures, and one line-art motif per article. Original art, drawn in SVG.
+  Rendered to PNG with headless Edge by render.ps1.
 
   Query parameters:
-    slug   seed for the layout (use the post slug)
-    mode   "cover" (art only, 1600x1000) or "og" (social card with title, 1200x630)
-    title  article title (og mode)
-    kicker small mono label, e.g. "CVE-2026-123158 · OpenSSH"
-    date   e.g. "Nov 24, 2026" (og mode)
+    motif  which plate to draw (asterisk, crash, envelope, hook, key, hourglass, scales, honeycomb);
+           anything else falls back to an abstract plate seeded by the slug
+    slug   seed for textures and the fallback plate
+    mode   "cover" (1600x1000) or "og" (social card with title, 1200x630)
+    title, kicker, date   og mode text
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;700&family=JetBrains+Mono:wght@400&family=Source+Serif+4:ital,opsz,wght@1,8..60,400&display=swap" rel="stylesheet">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{background:#FAF9F5;overflow:hidden}
+  svg text{font-family:'Source Serif 4',Georgia,serif;font-style:italic}
   .og{display:grid;grid-template-columns:560px 1fr;width:1200px;height:630px;background:#FAF9F5;color:#141413}
   .og .text{padding:64px 44px 56px 72px;display:flex;flex-direction:column}
   .brand{display:flex;align-items:center;gap:12px;font:700 26px 'Instrument Sans',sans-serif;letter-spacing:-.01em}
@@ -26,7 +28,7 @@
   .title.long{font-size:38px}
   .date{font:500 17px 'Instrument Sans',sans-serif;color:#5E5D59;margin-top:22px}
   .og .art{position:relative}
-  .og .art svg{position:absolute;inset:28px 28px 28px 0;width:calc(100% - 28px);height:calc(100% - 56px);border-radius:10px}
+  .og .art svg{position:absolute;inset:28px 28px 28px 0;width:calc(100% - 28px);height:calc(100% - 56px);border-radius:6px}
 </style>
 </head>
 <body>
@@ -34,92 +36,236 @@
 <script>
 (function () {
   var q = new URLSearchParams(location.search);
-  var slug = q.get('slug') || 'fray';
-  var mode = q.get('mode') || 'cover';
-  var C = { paper:'#FAF9F5', surface:'#F0EEE6', rule:'#D9D6CA', ink:'#141413', muted:'#87867F',
-            attack:'#B5532F', attackSoft:'#F3DED3', detect:'#22616E', detectSoft:'#D5E4E4' };
+  var slug = q.get('slug') || 'fray', mode = q.get('mode') || 'cover', motif = q.get('motif') || '';
+  var W = 1600, H = 1000;
+  var P = { paper:'#F0ECE2', white:'#F8F5EE', ink:'#1D1C1A', charcoal:'#3B3A36', line:'#ABA493', fine:'#D3CCBA',
+            sage:'#7F9C6B', sageDk:'#5E7B4E', sageLt:'#9DB687', lilac:'#CBC4E4', salmon:'#E3887A', sky:'#79B3D5',
+            mustard:'#E1AF3B', mint:'#9CC2AD', mauve:'#AE6680', blue:'#2F5BD3', rust:'#B5532F', teal:'#22616E' };
 
-  // Deterministic PRNG seeded from the slug
   function hash(s){ var h = 1779033703 ^ s.length; for (var i=0;i<s.length;i++){ h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return h >>> 0; }
   function mulberry(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  var rnd = mulberry(hash(slug));
-  function r(a,b){ return a + rnd() * (b - a); }
+  var seed = hash(slug) % 997, rnd = mulberry(hash(slug));
 
-  function art(W, H) {
-    var cols = 7, rows = 4, padX = W * 0.09, padY = H * 0.16;
-    var gx = (W - 2 * padX) / (cols - 1), gy = (H - 2 * padY) / (rows - 1);
-    var nodes = [];
-    for (var c = 0; c < cols; c++) for (var rw = 0; rw < rows; rw++) {
-      if (rnd() < 0.16 && c > 0 && c < cols - 1) continue;          // a few gaps
-      nodes.push({ c:c, r:rw, x: padX + c * gx + r(-gx * .22, gx * .22), y: padY + rw * gy + r(-gy * .22, gy * .22) });
-    }
-    function at(c, rw){ return nodes.filter(function(n){ return n.c === c && n.r === rw; })[0]; }
-    // Edges: each node to a few neighbours in the next column / same column
-    var edges = [];
-    nodes.forEach(function (n) {
-      nodes.forEach(function (m) {
-        if (m === n) return;
-        var dc = m.c - n.c, dr = Math.abs(m.r - n.r);
-        if ((dc === 1 && dr <= 1 && rnd() < 0.72) || (dc === 0 && m.r === n.r + 1 && rnd() < 0.35)) edges.push([n, m]);
-      });
-    });
-    // Attack path: walk left to right, one column at a time
-    var path = [], rw = Math.floor(r(0, rows));
-    for (var c2 = 0; c2 < cols; c2++) {
-      var cand = [rw, rw - 1, rw + 1].filter(function(x){ return x >= 0 && x < rows && at(c2, x); });
-      if (!cand.length) cand = [0,1,2,3].filter(function(x){ return at(c2, x); });
-      rw = cand[Math.floor(rnd() * Math.min(cand.length, 2))];
-      path.push(at(c2, rw));
-    }
-    var stop = 2 + Math.floor(r(1, cols - 3));                       // where the detection fires
-    var det = path[stop];
+  // ---------- primitives ----------
+  function at(o){ var s=''; for (var k in o) s += ' ' + k + '="' + o[k] + '"'; return s; }
+  function el(tag, o, inner){ return '<' + tag + at(o) + (inner == null ? '/>' : '>' + inner + '</' + tag + '>'); }
+  function rect(x,y,w,h,fill,o){ o=o||{}; o.x=x;o.y=y;o.width=w;o.height=h;o.fill=fill; return el('rect',o); }
+  function path(d,fill,o){ o=o||{}; o.d=d; o.fill=fill; return el('path',o); }
+  function circle(cx,cy,r,fill,o){ o=o||{}; o.cx=cx;o.cy=cy;o.r=r;o.fill=fill; return el('circle',o); }
+  function line(x1,y1,x2,y2,stroke,w,o){ o=o||{}; o.x1=x1;o.y1=y1;o.x2=x2;o.y2=y2;o.stroke=stroke;o['stroke-width']=w;o['stroke-linecap']='round'; return el('line',o); }
+  function g(o, inner){ return el('g', o, inner); }
+  function stroke(c,w,o){ o=o||{}; o.stroke=c; o['stroke-width']=w; o['stroke-linejoin']='round'; o['stroke-linecap']='round'; return o; }
+  // A texture laid over an area: pattern fill, broken up by a noise mask
+  function texture(x,y,w,h,pat,filt,op){ return rect(x,y,w,h,'url(#'+pat+')',{filter:'url(#'+filt+')',opacity:op||1}); }
+  // Torn paper: a pale fringe under the coloured piece, both displaced by noise
+  function torn(d,color){ return path(d,P.white,{stroke:P.white,'stroke-width':18,filter:'url(#rough)'}) + path(d,color,{filter:'url(#rough2)'}); }
+  function graph(x,y,w,h){ return rect(x,y,w,h,'url(#gridFine)') + rect(x,y,w,h,'url(#grid)'); }
+  function label(x,y,t){ return el('text',{x:x,y:y,'font-size':38,fill:P.ink},t); }
 
-    var s = '';
-    s += '<rect width="' + W + '" height="' + H + '" fill="' + C.surface + '"/>';
-    s += '<defs><pattern id="d" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="' + C.rule + '"/></pattern></defs>';
-    s += '<rect width="' + W + '" height="' + H + '" fill="url(#d)"/>';
-    // Big soft disc behind the detection point, for composition
-    s += '<circle cx="' + det.x + '" cy="' + det.y + '" r="' + (gy * 1.1) + '" fill="' + C.detectSoft + '" opacity=".7"/>';
-    // Detection scan line
-    s += '<line x1="' + det.x + '" y1="0" x2="' + det.x + '" y2="' + H + '" stroke="' + C.detect + '" stroke-width="3" stroke-dasharray="3 10"/>';
-    // Graph
-    edges.forEach(function (e) {
-      s += '<line x1="' + e[0].x + '" y1="' + e[0].y + '" x2="' + e[1].x + '" y2="' + e[1].y + '" stroke="' + C.rule + '" stroke-width="3.5"/>';
+  function defs(){
+    var d = '';
+    d += '<filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="4" seed="'+seed+'"/><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    d += '<filter id="rough2" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="'+(seed+3)+'"/><feDisplacementMap in="SourceGraphic" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    d += '<filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="'+(seed+5)+'"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    // Blotchy masks: low-frequency noise pushed to near-binary alpha
+    [['blotch',0.0045,15,-7.2],['blotchDense',0.006,13,-5.6],['blotchSoft',0.003,9,-4.2]].forEach(function(b,i){
+      d += '<filter id="'+b[0]+'" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="'+b[1]+'" numOctaves="5" seed="'+(seed+11*i)+'" result="n"/>' +
+           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 '+b[2]+' 0 0 0 '+b[3]+'" result="a"/><feComposite in="SourceGraphic" in2="a" operator="in"/></filter>';
     });
-    // Attack path (solid until detection, faded after it)
-    for (var i = 0; i < path.length - 1; i++) {
-      var a = path[i], b = path[i + 1], after = i >= stop;
-      s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + C.attack + '" stroke-width="' + (after ? 5 : 11) + '" stroke-linecap="round"' + (after ? ' stroke-dasharray="5 14" opacity=".6"' : '') + '/>';
-    }
-    nodes.forEach(function (n) {
-      var onPath = path.indexOf(n), isDet = n === det;
-      if (isDet) {
-        s += '<circle cx="' + n.x + '" cy="' + n.y + '" r="40" fill="none" stroke="' + C.detect + '" stroke-width="6"/>';
-        s += '<circle cx="' + n.x + '" cy="' + n.y + '" r="18" fill="' + C.detect + '"/>';
-      } else if (onPath >= 0 && onPath < stop) {
-        s += '<circle cx="' + n.x + '" cy="' + n.y + '" r="17" fill="' + C.attack + '"/>';
-      } else if (onPath > stop) {
-        s += '<circle cx="' + n.x + '" cy="' + n.y + '" r="13" fill="' + C.paper + '" stroke="' + C.attack + '" stroke-width="4" opacity=".7"/>';
-      } else {
-        s += '<circle cx="' + n.x + '" cy="' + n.y + '" r="10" fill="' + C.paper + '" stroke="' + C.muted + '" stroke-width="3"/>';
+    // Print grain over the whole plate
+    d += '<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed="'+seed+'" result="n"/>' +
+         '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.11 0 0 0 0 0.11 0 0 0 0 0.10 26 0 0 0 -15.0"/></filter>';
+    function dots(id,c,s,r,rot){ return '<pattern id="'+id+'" width="'+s+'" height="'+s+'" patternUnits="userSpaceOnUse" patternTransform="rotate('+rot+')"><circle cx="'+s/2+'" cy="'+s/2+'" r="'+r+'" fill="'+c+'"/></pattern>'; }
+    function lines(id,c,s,w,rot){ return '<pattern id="'+id+'" width="'+s+'" height="'+s+'" patternUnits="userSpaceOnUse" patternTransform="rotate('+rot+')"><line x1="0" y1="'+s/2+'" x2="'+s+'" y2="'+s/2+'" stroke="'+c+'" stroke-width="'+w+'"/></pattern>'; }
+    d += dots('dotInk',P.ink,8,2.5,30) + dots('dotDark',P.ink,7,2.9,30) + dots('dotWhite',P.white,8,2.4,30) + dots('dotSage',P.sageDk,7,2.6,30);
+    d += lines('hatch',P.ink,9,1.6,45) + lines('hatchX',P.ink,9,1.6,-45) + lines('stripes',P.ink,24,10,0) + lines('stripesPale',P.white,10,3,0);
+    d += '<pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="'+P.line+'" stroke-width="2"/></pattern>';
+    d += '<pattern id="gridFine" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="'+P.fine+'" stroke-width="1"/></pattern>';
+    return '<defs>' + d + '</defs>';
+  }
+
+  // ---------- motifs ----------
+  function hexPath(cx,cy,r){ var p=[]; for (var i=0;i<6;i++){ var a=Math.PI/3*i; p.push((cx+r*Math.cos(a)).toFixed(1)+' '+(cy+r*Math.sin(a)).toFixed(1)); } return 'M'+p.join('L')+'Z'; }
+  // Cloud outline (same shape as the site mark), in a 32x32 box
+  var CLOUD = 'M9.6 25.5h13.6a5.9 5.9 0 0 0 1.05-11.7A8.1 8.1 0 0 0 9.1 12a6.75 6.75 0 0 0 .5 13.5Z';
+  function cloudLines(cx,cy,scale,color,n){
+    var s=''; for (var i=0;i<n;i++){ var k=scale*(1-i*0.13); s += path(CLOUD,'none',stroke(color,(5/k).toFixed(3),{transform:'translate('+(cx-16.5*k)+' '+(cy-19*k)+') scale('+k+')'})); } return s;
+  }
+  // Key drawn along +x from its bow at the origin
+  function key(fill){
+    return g({}, path('M0 -92a92 92 0 1 0 0.1 0Z M0 -36a36 36 0 1 1 -0.1 0Z', fill, stroke(P.ink,5,{'fill-rule':'evenodd'})) +
+      path('M86 -24H560V24H520V96H478V24H448V74H404V24H86Z', fill, stroke(P.ink,5)) +
+      g({'clip-path':'url(#keyShaft)'}, rect(80,-24,480,48,'url(#hatch)',{opacity:.35})));
+  }
+
+  var plates = {
+    // SSHole: an asterisk in /etc/shadow that turns into a keyhole
+    asterisk: function(){
+      var s = rect(0,0,W,H,P.paper) + graph(620,0,980,H);
+      s += torn('M-60 -60H760C735 150 790 330 745 520S790 860 760 1060H-60Z', P.sky);
+      s += texture(0,0,720,H,'dotWhite','blotch',.55);
+      var arms=''; for (var i=0;i<3;i++) arms += rect(-64,-300,128,600,P.salmon,{rx:64,transform:'rotate('+(i*60)+')'});
+      s += g({transform:'translate(806 512)',filter:'url(#rough2)'}, arms);
+      s += g({transform:'translate(806 512)',opacity:.22}, (function(){ var h=''; for (var i=0;i<3;i++) h += rect(-64,-300,128,600,'url(#hatch)',{rx:64,transform:'rotate('+(i*60)+')'}); return h; })());
+      s += path('M806 418a58 58 0 0 1 30 107.5L868 640H744L776 525.5A58 58 0 0 1 806 418Z', P.ink);
+      s += line(1060,512,1600,512,P.ink,3,{'stroke-dasharray':'2 14'}) + circle(1240,512,14,P.ink);
+      s += circle(1240,512,46,'none',stroke(P.ink,3));
+      return s;
+    },
+    // PHP2Shell: the worker's last heartbeat
+    crash: function(){
+      var s = rect(0,0,W,H,P.paper) + rect(0,610,W,390,'url(#stripes)');
+      s += rect(0,0,640,610,P.mint) + texture(0,0,640,610,'dotDark','blotchSoft',.38);
+      s += torn('M1150 -60H1660V650H1130C1170 470 1120 300 1165 150Z', P.charcoal) + texture(1160,0,440,640,'dotWhite','blotchDense',.5);
+      s += path('M-10 430H180L210 400L240 450L270 430H420L450 380L480 470L510 430H600L650 140L720 820L790 260L840 560L880 470H1000', 'none', stroke(P.rust,12,{filter:'url(#wobble)'}));
+      s += line(1000,470,1600,470,P.rust,6,{'stroke-dasharray':'3 20'});
+      s += circle(1390,300,92,P.mustard);
+      return s;
+    },
+    // FortiMail: the mail leaves through the archive
+    envelope: function(){
+      var s = rect(0,0,W,H,P.sageDk) + texture(0,0,W,H,'dotInk','blotch',.45);
+      s += path('M1600 120V1000H420Z', P.sageLt) + texture(420,120,1180,880,'dotSage','blotchSoft',.35);
+      function env(cx,cy,w,h,rot,fill,sw){
+        var x=-w/2,y=-h/2;
+        return g({transform:'translate('+cx+' '+cy+') rotate('+rot+')'},
+          rect(x,y,w,h,fill,stroke(P.ink,sw)) +
+          path('M'+x+' '+y+'L0 '+(h*0.12)+'L'+(-x)+' '+y+'Z','url(#hatch)',{opacity:.4}) +
+          path('M'+x+' '+y+'L0 '+(h*0.12)+'L'+(-x)+' '+y,'none',stroke(P.ink,sw)) +
+          path('M'+x+' '+(-y)+'L'+(-w*0.12)+' '+(h*0.02)+'M'+(-x)+' '+(-y)+'L'+(w*0.12)+' '+(h*0.02),'none',stroke(P.ink,sw)));
       }
-    });
-    // Entry marker
-    var p0 = path[0];
-    s += '<rect x="' + (p0.x - 62) + '" y="' + (p0.y - 18) + '" width="26" height="36" rx="3" fill="' + C.attack + '"/>';
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">' + s + '</svg>';
+      s += path('M760 470C900 300 1080 330 1200 240S1420 90 1640 60','none',stroke(P.ink,3.5,{'stroke-dasharray':'2 16'}));
+      s += env(620,570,640,410,-7,P.white,5);
+      s += env(1010,330,190,122,9,P.salmon,4) + env(1270,190,138,88,-12,P.white,3.5) + env(1470,105,96,62,14,P.white,3);
+      return s;
+    },
+    // MLflow SSRF: a hook pulls a credential out of the metadata cloud
+    hook: function(){
+      var s = rect(0,0,W,H,P.lilac) + texture(0,0,W,H,'dotInk','blotchSoft',.12);
+      s += torn('M-60 -60H330C300 200 360 420 320 640S350 900 330 1060H-60Z', P.charcoal) + texture(0,0,320,H,'dotWhite','blotchDense',.55);
+      s += cloudLines(900,640,30,P.blue,5);
+      s += g({transform:'translate(1060 500) rotate(90) scale(.8)'}, key(P.mustard));
+      s += line(1060,-10,1060,400,P.ink,4);
+      s += path('M1060 400V500A46 46 0 0 1 968 500V468', 'none', stroke(P.ink,10));
+      s += path('M968 446L950 476L986 472Z', P.ink);
+      return s;
+    },
+    // Synced passkeys: the key leaves the chip for the cloud
+    key: function(){
+      var s = rect(0,0,W,H,P.paper) + graph(0,0,W,H);
+      s += torn('M960 -60H1660V560C1500 600 1300 520 1150 560S990 470 960 380Z', P.lilac) + texture(960,0,640,560,'dotWhite','blotch',.6);
+      s += cloudLines(1300,330,15,P.blue,4);
+      var chip = rect(200,330,380,380,P.white,stroke(P.ink,5)) + rect(300,430,180,180,'url(#hatch)',stroke(P.ink,4));
+      for (var i=0;i<7;i++){ var t = 240 + i*50; chip += line(t,330,t,280,P.ink,7) + line(t,710,t,760,P.ink,7) + line(200,t+130,150,t+130,P.ink,7) + line(580,t+130,630,t+130,P.ink,7); }
+      s += chip;
+      s += path('M480 520C640 520 700 600 760 600','none',stroke(P.ink,3,{'stroke-dasharray':'2 14'}));
+      s += g({transform:'translate(860 620) rotate(-27)'}, key(P.mustard));
+      return s;
+    },
+    // CISA KEV: 21 days down to 3
+    hourglass: function(){
+      var s = rect(0,0,W,H,P.paper) + texture(900,0,700,H,'dotInk','blotchSoft',.2);
+      s += torn('M-60 -60H1040C1010 200 1060 420 1020 600S1050 880 1030 1060H-60Z', P.salmon);
+      var cell=118, x0=110, y0=150, n=1, cal='';
+      for (var r=0;r<5;r++) for (var c=0;c<7;c++){
+        var x=x0+c*cell, y=y0+r*cell;
+        cal += rect(x,y,cell,cell,'none',stroke(P.white,3));
+        if (n<=31) cal += el('text',{x:x+12,y:y+36,'font-size':26,fill:P.white},n);
+        if (n===21) cal += circle(x+cell/2,y+cell/2+6,40,'none',stroke(P.ink,4));
+        if (n===3) cal += rect(x+8,y+8,cell-16,cell-16,P.ink);
+        n++;
+      }
+      s += cal;
+      s += rect(800,1000-150,800,150,'url(#stripes)',{opacity:.9});
+      var glass = 'M1090 200C1090 380 1190 440 1190 500C1190 560 1090 620 1090 800H1330C1330 620 1230 560 1230 500C1230 440 1330 380 1330 200Z';
+      s += path(glass, P.white, stroke(P.ink,5));
+      s += g({'clip-path':'url(#glassClip)'}, rect(1080,180,140,640,'url(#hatch)',{opacity:.3}));
+      s += path('M1110 800C1150 700 1180 690 1210 690C1240 690 1270 700 1310 800Z', P.mustard, stroke(P.ink,3));
+      s += path('M1170 470C1190 485 1230 485 1250 470L1215 500H1205Z', P.mustard);
+      s += line(1210,500,1210,690,P.mustard,4);
+      s += rect(1060,170,300,34,P.ink,{rx:4}) + rect(1060,796,300,34,P.ink,{rx:4});
+      s += line(1074,204,1074,796,P.ink,8) + line(1346,204,1346,796,P.ink,8);
+      return s;
+    },
+    // CVSS: one flaw, two scores
+    scales: function(){
+      var s = rect(0,0,W,H,P.sage) + texture(0,0,1420,H,'dotInk','blotch',.38);
+      s += rect(1420,0,180,H,P.salmon);
+      var cx=800, cy=520, L=360, a=16*Math.PI/180, dx=L*Math.cos(a), dy=L*Math.sin(a);
+      var A=[cx-dx,cy-dy], B=[cx+dx,cy+dy];
+      s += circle(cx,cy,L,'none',stroke(P.ink,2,{'stroke-dasharray':'3 12'}));
+      s += path('M'+cx+' '+cy+'L'+B[0]+' '+B[1]+'L'+(cx+L)+' '+cy+'Z', P.salmon, stroke(P.ink,3));
+      s += line(cx-L-40,cy,cx+L+40,cy,P.ink,2,{'stroke-dasharray':'3 12'});
+      s += path('M'+cx+' '+cy+'L720 900H880Z', 'url(#hatch)', stroke(P.ink,4));
+      s += line(600,900,1000,900,P.ink,5);
+      s += line(A[0],A[1],B[0],B[1],P.ink,9);
+      function pan(p,drop,fill){
+        var y=p[1]+drop;
+        return line(p[0],p[1],p[0]-110,y,P.ink,3) + line(p[0],p[1],p[0]+110,y,P.ink,3) +
+               path('M'+(p[0]-120)+' '+y+'Q'+p[0]+' '+(y+110)+' '+(p[0]+120)+' '+y+'Z', fill, stroke(P.ink,4));
+      }
+      s += pan(A,170,'url(#hatchX)') + pan(B,170,P.salmon);
+      s += circle(cx,cy,12,P.ink) + circle(A[0],A[1],9,P.ink) + circle(B[0],B[1],9,P.ink);
+      s += label(A[0]-48,A[1]-18,'A') + label(B[0]+20,B[1]-20,'B') + label(cx-14,cy-28,'C') + label(cx+L+18,cy+14,'D');
+      return s;
+    },
+    // Honeypot: something sweet left out on purpose
+    honeycomb: function(){
+      var s = rect(0,0,W,H,P.sky) + texture(0,0,W,H,'dotWhite','blotch',.45);
+      s += torn('M640 -60H1660V1060H600C650 820 590 620 640 420S600 160 640 -60Z', P.paper);
+      s += graph(660,0,940,H);
+      var r=74, hx=Math.sqrt(3)*r, cells='', fill='';
+      var honey = {'0,0':1,'1,-1':1,'-1,1':1,'0,1':1,'2,-1':1,'1,1':1};
+      for (var qq=-2;qq<=2;qq++) for (var rr=-2;rr<=2;rr++){
+        if (Math.abs(qq+rr)>2) continue;
+        var x = 1080 + 1.5*r*qq, y = 520 + hx*(rr + qq/2);
+        if (honey[qq+','+rr]) fill += path(hexPath(x,y,r-10), P.mustard) + path(hexPath(x,y,r-10),'url(#hatch)',{opacity:.25});
+        cells += path(hexPath(x,y,r),'none',stroke(P.ink,5));
+      }
+      s += fill + cells;
+      s += path('M470 330C600 300 700 380 760 470S880 560 930 520','none',stroke(P.ink,3,{'stroke-dasharray':'2 14'}));
+      var bee = el('ellipse',{cx:0,cy:0,rx:84,ry:52,fill:P.mustard,stroke:P.ink,'stroke-width':5});
+      bee += g({'clip-path':'url(#beeBody)'}, rect(-30,-60,22,120,P.ink) + rect(14,-60,22,120,P.ink) + rect(56,-60,22,120,P.ink));
+      bee += circle(-96,-4,30,P.ink);
+      bee += el('ellipse',{cx:-6,cy:-78,rx:36,ry:62,fill:P.white,'fill-opacity':.8,stroke:P.ink,'stroke-width':4,transform:'rotate(-20 -6 -78)'});
+      bee += el('ellipse',{cx:34,cy:-70,rx:28,ry:50,fill:P.white,'fill-opacity':.8,stroke:P.ink,'stroke-width':4,transform:'rotate(18 34 -70)'});
+      s += g({transform:'translate(380 360) rotate(-14) scale(-1 1)'}, bee);
+      return s;
+    }
+  };
+
+  // Abstract fallback for articles without a motif: two fields, a disc and a line figure
+  function fallback(){
+    var pairs = [[P.sage,P.salmon],[P.lilac,P.blue],[P.sky,P.paper],[P.mint,P.mauve],[P.charcoal,P.mustard]];
+    var c = pairs[Math.floor(rnd()*pairs.length)], split = 500 + rnd()*600;
+    var s = rect(0,0,W,H,P.paper) + graph(0,0,W,H);
+    s += torn('M-60 -60H'+split+'L'+(split-200+rnd()*400)+' 1060H-60Z', c[0]) + texture(0,0,split+200,H,'dotInk','blotch',.3);
+    s += circle(300+rnd()*1000, 250+rnd()*500, 120+rnd()*160, c[1]);
+    var pts = []; for (var i=0;i<5;i++) pts.push((200+rnd()*1200).toFixed(0)+' '+(150+rnd()*700).toFixed(0));
+    s += path('M'+pts.join('L')+'Z','none',stroke(P.ink,4));
+    return s;
+  }
+
+  function plate(){
+    var body = (plates[motif] || fallback)();
+    var clips = '<clipPath id="keyShaft"><path d="M86 -24H560V24H86Z"/></clipPath>' +
+                '<clipPath id="glassClip"><path d="M1090 200C1090 380 1190 440 1190 500C1190 560 1090 620 1090 800H1330C1330 620 1230 560 1230 500C1230 440 1330 380 1330 200Z"/></clipPath>' +
+                '<clipPath id="beeBody"><ellipse cx="0" cy="0" rx="84" ry="52"/></clipPath>';
+    return '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">' +
+           defs().replace('</defs>', clips + '</defs>') + body + rect(0,0,W,H,'#000',{filter:'url(#grain)'}) + '</svg>';
   }
 
   var root = document.getElementById('root');
   if (mode === 'og') {
-    var cloud = '<svg viewBox="0 0 32 32"><path d="M9.6 25.5h13.6a5.9 5.9 0 0 0 1.05-11.7A8.1 8.1 0 0 0 9.1 12a6.75 6.75 0 0 0 .5 13.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+    var cloud = '<svg viewBox="0 0 32 32"><path d="'+CLOUD+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
     var esc = function (t) { return (t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;'); };
+    var title = q.get('title') || '';
     root.innerHTML = '<div class="og"><div class="text"><div class="brand">' + cloud + 'Fray García</div>' +
-      '<p class="kicker">' + esc(q.get('kicker')) + '</p><p class="title' + ((q.get('title')||'').length > 44 ? ' long' : '') + '">' + esc(q.get('title')) + '</p>' +
-      '<p class="date">' + esc(q.get('date')) + '</p></div><div class="art">' + art(612, 574) + '</div></div>';
+      '<p class="kicker">' + esc(q.get('kicker')) + '</p><p class="title' + (title.length > 44 ? ' long' : '') + '">' + esc(title) + '</p>' +
+      '<p class="date">' + esc(q.get('date')) + '</p></div><div class="art">' + plate() + '</div></div>';
   } else {
-    document.body.style.width = '1600px'; document.body.style.height = '1000px';
-    root.innerHTML = art(1600, 1000);
+    document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+    root.innerHTML = plate();
   }
 })();
 </script>
