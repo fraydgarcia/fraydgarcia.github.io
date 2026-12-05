@@ -3,6 +3,7 @@
 #   pwsh tools/covers/render.ps1            # covers, all posts  -> assets/img/covers/<slug>.png (1600x1000)
 #   pwsh tools/covers/render.ps1 -Slug foo  # cover, one post
 #   pwsh tools/covers/render.ps1 -Og        # social cards       -> assets/img/og/<slug>.png (1200x630)
+# Each article picks its plate with `cover_motif:` in the front matter (see cover.html).
 # Social cards take title, date and the first two stack items from the article's front matter;
 # point the article's `image:` at /assets/img/og/<slug>.png.
 param([string]$Slug, [switch]$Og)
@@ -26,15 +27,16 @@ function Get-FrontMatter([string]$file, [string]$key) {
 foreach ($p in $posts) {
   $s   = $p.BaseName -replace '^\d{4}-\d{2}-\d{2}-', ''
   $png = Join-Path $out "$s.png"
+  $motif = Get-FrontMatter $p.FullName 'cover_motif'
   if ($Og) {
     $date   = [datetime]::ParseExact(($p.BaseName.Substring(0, 10)), 'yyyy-MM-dd', $null).ToString('MMM d, yyyy', [Globalization.CultureInfo]::InvariantCulture)
     $kicker = ((Get-FrontMatter $p.FullName 'stack') -split ' · ' | Select-Object -First 2) -join ' · '
-    $query  = 'mode=og&slug=' + [uri]::EscapeDataString($s) +
+    $query  = 'mode=og&slug=' + [uri]::EscapeDataString($s) + '&motif=' + [uri]::EscapeDataString("$motif") +
               '&title=' + [uri]::EscapeDataString((Get-FrontMatter $p.FullName 'title')) +
               '&kicker=' + [uri]::EscapeDataString($kicker) + '&date=' + [uri]::EscapeDataString($date)
     $size   = '1200,630'
   } else {
-    $query = 'mode=cover&slug=' + [uri]::EscapeDataString($s)
+    $query = 'mode=cover&slug=' + [uri]::EscapeDataString($s) + '&motif=' + [uri]::EscapeDataString("$motif")
     $size  = '1600,1000'
   }
   & $edge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 `
