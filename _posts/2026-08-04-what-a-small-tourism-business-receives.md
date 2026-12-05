@@ -1,4 +1,6 @@
 ---
+redirect_from:
+  - /research/que-recibe-realmente-una-pyme-turistica/
 layout: research
 title: "What an internet-facing small tourism business actually receives"
 date: 2026-08-04
@@ -7,7 +9,7 @@ lead: "A multi-service honeypot posing as a holiday accommodation business in La
 description: "Results from seven weeks of capture with a T-Pot honeypot simulating the infrastructure of a small hotel business: the volume, origin and nature of the attacks it received."
 stack: "T-Pot · Cowrie · Dionaea · Sentrypeer · H0neytr4p · Tanner · Suricata · Elastic"
 author: "Fray García"
-image: "/assets/img/og/que-recibe-realmente-una-pyme-turistica.png"
+image: "/assets/img/og/what-a-small-tourism-business-receives.png"
 cover_motif: "honeycomb"
 toc:
   - title: "Introduction"
