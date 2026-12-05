@@ -1,4 +1,6 @@
 ---
+redirect_from:
+  - /research/el-ssrf-de-mlflow-y-por-que-cisa-le-dio-14-dias/
 layout: research
 title: "The MLflow SSRF and why CISA gave it 14 days, not 3"
 date: 2026-09-06
@@ -40,7 +42,7 @@ toc:
     id: limitaciones
   - title: "References"
     id: referencias
-image: "/assets/img/og/el-ssrf-de-mlflow-y-por-que-cisa-le-dio-14-dias.png"
+image: "/assets/img/og/mlflow-ssrf-and-why-cisa-gave-it-14-days.png"
 cover_motif: "hook"
 ---
 
@@ -54,7 +56,7 @@ CISA added it to its catalogue of exploited vulnerabilities.
 None of that is unusual for a 9.3 in a product people publish without
 authentication. What made me stop was the deadline: CISA set it for
 **2 September**. Fourteen days. In [the analysis of the KEV
-catalogue]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}) we saw
+catalogue]({{ '/research/cisa-deadline-from-21-days-to-3/' | relative_url }}) we saw
 that since June 2026 the new directive's worst tier is **three days**, and that it
 covers things reachable from the internet, automatable and with total impact. This
 CVE comfortably meets the first three requirements. Why 14 and not 3?
@@ -212,7 +214,7 @@ AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:L/A:N
 
 The 9.3 comes from the first four fields plus the scope change. But look at the
 last three: **the impact is read-only**. As we saw in [the analysis of
-CVE-2026-56164]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}),
+CVE-2026-56164]({{ '/research/cve-2026-56164-a-5-3-that-is-also-a-9-8/' | relative_url }}),
 a round number is a poor summary of a flaw. Here the 9.3 says "critical" and it's
 right; what it doesn't say is that "critical" here means *they steal your keys*,
 not *they execute code on you*.
@@ -284,7 +286,7 @@ been touched, in order of reliability:
    visible after the fact.
 
 The honest caveat, in line with [the rules in the passkeys
-article]({{ '/research/la-passkey-sincronizada-no-vive-en-el-tpm/' | relative_url }}):
+article]({{ '/research/synced-passkeys-do-not-live-in-the-tpm/' | relative_url }}):
 MLflow **logs very little** by default. Without a reverse proxy in front keeping
 the access log, or without instrumenting the host, you'll probably only be left
 with the netflow from step 1. These ideas are reasoned from the mechanics of the

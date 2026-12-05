@@ -1,10 +1,12 @@
 ---
+redirect_from:
+  - /research/la-passkey-sincronizada-no-vive-en-el-tpm/
 layout: research
 title: "The synced passkey doesn't live in the TPM"
 date: 2026-08-08
 lang: en
 author: "Fray García"
-image: "/assets/img/og/la-passkey-sincronizada-no-vive-en-el-tpm.png"
+image: "/assets/img/og/synced-passkeys-do-not-live-in-the-tpm.png"
 cover_motif: "key"
 lead: "Unit 42 has published three attacks against Google's synced passkeys that work from an unprivileged user account. The research describes how they're stolen; it says almost nothing about how they're detected. This is the second part: three Sigma rules and the telemetry they need to be of any use."
 description: "Defensive analysis of the Pass-ta-key, Silver and Golden attacks against Chrome's synced passkeys: what the TPM really protects, why the relying party can't warn you, and three Sigma rules to detect the theft from the endpoint."

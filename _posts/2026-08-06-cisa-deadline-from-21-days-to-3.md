@@ -1,10 +1,12 @@
 ---
+redirect_from:
+  - /research/el-plazo-de-cisa-paso-de-21-dias-a-3/
 layout: research
 title: "CISA's deadline went from 21 days to 3"
 date: 2026-08-06
 lang: en
 author: "Fray García"
-image: "/assets/img/og/el-plazo-de-cisa-paso-de-21-dias-a-3.png"
+image: "/assets/img/og/cisa-deadline-from-21-days-to-3.png"
 cover_motif: "hourglass"
 lead: "For three years, almost everything added to the KEV catalogue came with 21 days to patch. In 2026 that number has collapsed to 3. The entire catalogue — 1,660 entries — shows it month by month."
 description: "Analysis of CISA's full Known Exploited Vulnerabilities catalogue: how the remediation deadline went from a stable 21-day standard to a median of 3 in 2026, what changed with BOD 26-04 and what it means for a small team."
@@ -37,7 +39,7 @@ toc:
 
 ## Introduction {#introduccion}
 
-While writing [the analysis of CVE-2026-56164]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}) a detail caught my eye that I noted down without developing: CISA added that vulnerability to its catalogue of exploited flaws on 14 July and set the deadline for the 17th. **Three days.**
+While writing [the analysis of CVE-2026-56164]({{ '/research/cve-2026-56164-a-5-3-that-is-also-a-9-8/' | relative_url }}) a detail caught my eye that I noted down without developing: CISA added that vulnerability to its catalogue of exploited flaws on 14 July and set the deadline for the 17th. **Three days.**
 
 It struck me as odd, because the number I had in my head for the KEV catalogue was 21 days. So instead of trusting my memory, I downloaded the whole catalogue and counted.
 
@@ -211,7 +213,7 @@ Without dedicated staff, the margin is narrow but not zero:
 1. **Know what you have exposed.** The first filter in the decision tree is public exposure, and it's also the only one you can change cheaply yourself. An inventory of what answers from the internet is worth more than any intelligence subscription.
 2. **Subscribe to KEV, not to "every CVE".** It's around 180 entries a year, not 40,000. That's an amount one person can review.
 3. **Have the maintenance window agreed in advance**, with the notification and rollback procedure written down. Three days isn't enough to invent a process.
-4. **Separate patching from checking.** The most ignored part of BOD 26-04 is forensic triage: if something had been exposed and exploitable for days, patching and moving on doesn't answer the question of whether they already got in. Indicators of compromise survive the patch — [with SharePoint that's very clear]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/#cadena' | relative_url }}).
+4. **Separate patching from checking.** The most ignored part of BOD 26-04 is forensic triage: if something had been exposed and exploitable for days, patching and moving on doesn't answer the question of whether they already got in. Indicators of compromise survive the patch — [with SharePoint that's very clear]({{ '/research/cve-2026-56164-a-5-3-that-is-also-a-9-8/#cadena' | relative_url }}).
 5. **Accept that not everything is urgent.** This is the other side, and the most useful one: the directive explicitly allows low-risk items to be deferred. A small team that tries to patch everything with the same urgency arrives late to what matters.
 
 ## Conclusions {#conclusiones}

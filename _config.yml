@@ -7,6 +7,9 @@ lang: en
 # Research articles live at /research/<slug>/
 permalink: /research/:title/
 
+plugins:
+  - jekyll-redirect-from
+
 # Writeups live at /writeups/<slug>/ (not rendered yet)
 collections:
   writeups:

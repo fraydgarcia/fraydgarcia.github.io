@@ -1,10 +1,12 @@
 ---
+redirect_from:
+  - /research/fortimail-el-correo-sale-por-el-archivado/
 layout: research
 title: "FortiMail: the mail leaves through the archive"
 date: 2026-10-06
 lang: en
 author: "Fray García"
-image: "/assets/img/og/fortimail-el-correo-sale-por-el-archivado.png"
+image: "/assets/img/og/fortimail-the-mail-leaves-through-the-archive.png"
 cover_motif: "envelope"
 lead: "CVE-2026-104286 is an unauthenticated path traversal in FortiMail's IBE portal, exploited before a patch existed. The eye-catching part is the persistence via ld.so.preload. The part that's useful for detection is something else: a log line in which the attacker sets up an archive account that sends the mail to their server."
 description: "Defensive analysis of CVE-2026-104286 in FortiMail: what the IBE portal is, the exploitation chain according to Fortinet's indicators, four Sigma rules built on the published log lines and why the recommended mitigation clashes with what the product is for."
@@ -103,7 +105,7 @@ what the vendor has published: the component, the effect and what's left afterwa
 
 The scope row is the one I find least convincing. CVSS scores the appliance, but a mail gateway has
 access to the entire organisation's mail and, in most deployments, an LDAP connection to the
-directory. I've already written about [the limits of CVSS]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }})
+directory. I've already written about [the limits of CVSS]({{ '/research/cve-2026-56164-a-5-3-that-is-also-a-9-8/' | relative_url }})
 with another case; here it comes up again.
 
 ### Affected versions {#versiones}
@@ -135,7 +137,7 @@ mitigation longer than anyone else.
 <figcaption>Filled dots: CISA and advisory milestones. Hollow dots: the state of the patch. Between the KEV listing and the deadline there was only one real option, the mitigation.</figcaption>
 </figure>
 
-It's the **three-day** tier I described in [CISA's deadline went from 21 days to 3]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}),
+It's the **three-day** tier I described in [CISA's deadline went from 21 days to 3]({{ '/research/cisa-deadline-from-21-days-to-3/' | relative_url }}),
 and it's a good example of what that means in practice: when the deadline expires before the patch,
 the directive isn't asking you to patch. It's asking you to switch the feature off or isolate it.
 

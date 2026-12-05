@@ -1,4 +1,6 @@
 ---
+redirect_from:
+  - /research/sshole-el-asterisco-que-abre-la-puerta/
 layout: research
 title: "SSHole: the asterisk that opens the door"
 date: 2026-11-24
@@ -46,7 +48,7 @@ toc:
     id: limitaciones
   - title: "References"
     id: referencias
-image: "/assets/img/og/sshole-el-asterisco-que-abre-la-puerta.png"
+image: "/assets/img/og/sshole-the-asterisk-that-opens-the-door.png"
 cover_motif: "asterisk"
 ---
 
@@ -58,10 +60,10 @@ the person who found it, lets you log in over SSH **to an account that has no pa
 **any password between 257 and 1024 characters long**. You don't need to know anything about the
 system. It only affects one specific combination, sshd built or configured **without PAM** on the
 **musl** libc, and that combination is Alpine Linux's default. On 9 November CISA added it to KEV with
-a deadline of the 12th. The [three-day]({{ '/research/el-plazo-de-cisa-paso-de-21-dias-a-3/' | relative_url }}) tier again.
+a deadline of the 12th. The [three-day]({{ '/research/cisa-deadline-from-21-days-to-3/' | relative_url }}) tier again.
 
-What interests me about this flaw is detection. In [FortiMail]({{ '/research/fortimail-el-correo-sale-por-el-archivado/' | relative_url }})
-the attacker left a new account behind, and in [PHP2Shell]({{ '/research/php2shell-el-crash-se-ve-el-exploit-no/' | relative_url }})
+What interests me about this flaw is detection. In [FortiMail]({{ '/research/fortimail-the-mail-leaves-through-the-archive/' | relative_url }})
+the attacker left a new account behind, and in [PHP2Shell]({{ '/research/php2shell-you-see-the-crash-not-the-exploit/' | relative_url }})
 a crashed worker. Here nothing odd is left in the log. A login via SSHole is logged exactly like a
 legitimate password login: `Accepted password for alpine`. GreyNoise, which has vulnerable sensors
 deployed, puts it bluntly: from the outside **you can't tell** whether a login used the bypass or a
@@ -185,7 +187,7 @@ panubo's `docker-sshd` image, which has an open issue asking for the fixed versi
 platform for self-hosting applications on your own VPS, installs OpenSSH on Alpine without disabling
 passwords; there's already an open proposal to harden it.
 
-It's the pattern I saw in the [small tourism business honeypot]({{ '/research/que-recibe-realmente-una-pyme-turistica/' | relative_url }}):
+It's the pattern I saw in the [small tourism business honeypot]({{ '/research/what-a-small-tourism-business-receives/' | relative_url }}):
 exposed SSH receives login attempts from the first minute, without anyone advertising it. An SFTP
 container someone set up two years ago so the accountant could upload files, published on port 22 of a
 VPS, is exactly the target. Nobody remembers it, nobody updates it and, in all likelihood, nobody
@@ -207,7 +209,7 @@ collects its logs.
 The CVSS 3.1 score MITRE published is **8.1**, with **high** complexity (`AC:H`). That's to be
 expected: several conditions are needed that don't depend on the attacker. But CISA's record in NVD has
 the part that matters: SSVC with **active** exploitation and **total** technical impact. It's another
-case where the CVSS score says little about urgency, as with the [5.3 that was also a 9.8]({{ '/research/cve-2026-56164-un-53-que-tambien-es-un-98/' | relative_url }}).
+case where the CVSS score says little about urgency, as with the [5.3 that was also a 9.8]({{ '/research/cve-2026-56164-a-5-3-that-is-also-a-9-8/' | relative_url }}).
 
 GreyNoise's public tracking gives an idea of the scale. Out of some **170 million** SYNs to port 22 on
 its sensors, it identifies only a handful of exploitation attempts, and one chain of post-access
