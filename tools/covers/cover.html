@@ -5,7 +5,7 @@
   Rendered to PNG with headless Edge by render.ps1.
 
   Query parameters:
-    motif  which plate to draw (asterisk, crash, envelope, hook, key, hourglass, scales, honeycomb);
+    motif  which plate to draw (asterisk, crash, envelope, hook, key, hourglass, scales, honeycomb, terminal);
            anything else falls back to an abstract plate seeded by the slug
     slug   seed for textures and the fallback plate
     mode   "cover" (1600x1000) or "og" (social card with title, 1200x630)
@@ -230,6 +230,26 @@
       bee += el('ellipse',{cx:-6,cy:-78,rx:36,ry:62,fill:P.white,'fill-opacity':.8,stroke:P.ink,'stroke-width':4,transform:'rotate(-20 -6 -78)'});
       bee += el('ellipse',{cx:34,cy:-70,rx:28,ry:50,fill:P.white,'fill-opacity':.8,stroke:P.ink,'stroke-width':4,transform:'rotate(18 34 -70)'});
       s += g({transform:'translate(380 360) rotate(-14) scale(-1 1)'}, bee);
+      return s;
+    },
+    // Agenta: the read-only role (an eye) whose glance crosses into a running shell
+    terminal: function(){
+      var s = rect(0,0,W,H,P.paper) + graph(0,0,560,H);
+      s += torn('M900 -60H1660V770C1480 800 1230 720 1070 762S930 610 900 500Z', P.mauve) + texture(900,0,700,770,'dotWhite','blotch',.5);
+      // the read-only eye: the Viewer role
+      s += path('M150 500Q360 360 570 500Q360 640 150 500Z', P.white, stroke(P.ink,5));
+      s += circle(360,500,66,'url(#hatch)',stroke(P.ink,4));
+      s += circle(360,500,26,P.ink);
+      // its glance crosses into the running shell
+      s += path('M588 496Q742 472 900 452','none',stroke(P.ink,3,{'stroke-dasharray':'2 14'}));
+      // the terminal window: arbitrary code execution
+      s += rect(940,300,520,420,P.white,stroke(P.ink,5,{rx:16}));
+      s += circle(988,333,13,P.salmon,stroke(P.ink,3)) + circle(1030,333,13,P.mustard,stroke(P.ink,3)) + circle(1072,333,13,P.sage,stroke(P.ink,3));
+      s += line(940,366,1460,366,P.ink,4);
+      s += path('M1004 432L1056 472L1004 512','none',stroke(P.ink,11));
+      s += rect(1078,438,52,62,P.mustard,stroke(P.ink,3));
+      s += rect(1004,566,300,24,'url(#hatch)',{opacity:.55});
+      s += rect(1004,614,196,24,'url(#hatch)',{opacity:.4});
       return s;
     }
   };
