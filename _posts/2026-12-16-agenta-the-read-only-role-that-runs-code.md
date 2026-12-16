@@ -66,7 +66,7 @@ operator's part — just the shipped defaults and a role you'd hand a teammate w
 second thought.
 
 I reported this to Agenta through their coordinated-disclosure process. It is fixed in
-**0.133.2** and tracked as **[GHSA-m9g3-hhhh-g2q6](https://github.com/advisories/GHSA-m9g3-hhhh-g2q6)**.
+**0.133.2** and tracked as **[GHSA-m9g3-hhhh-g2q6](https://github.com/Agenta-AI/agenta/security/advisories/GHSA-m9g3-hhhh-g2q6)**.
 This write-up is the defensive version: not just how the attack works, but what it leaves
 behind, because the most useful finding here isn't the `exec()` — it's that a role an Owner
 reads as "can edit content" is, in practice, shell access to the host.
@@ -204,7 +204,10 @@ project — the normal reason you self-host a platform like this — code execut
 granted access to. The RBAC boundary that was supposed to separate tenants is enforced at the
 API; once you're executing inside the service, you're underneath it.
 
-I estimated CVSS 3.1 `AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H`. The advisory landed at 8.8, High.
+The advisory scores it CVSS 3.1 **8.8, High**: `AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H` (CWE-862, CWE-94).
+Given the multi-tenant case above — execution crossing the RBAC boundary into projects you were never
+granted — I'd argue Scope is Changed (`S:C`), which scores higher; the published vector keeps Scope
+Unchanged.
 
 ## Detection {#deteccion}
 
@@ -244,7 +247,7 @@ description: |
   AGENTA_SERVICES_CODE_SANDBOX_RUNNER=restricted or =daytona, and by upgrading to
   the patched release.
 references:
-  - https://github.com/advisories/GHSA-m9g3-hhhh-g2q6
+  - https://github.com/Agenta-AI/agenta/security/advisories/GHSA-m9g3-hhhh-g2q6
 author: Fray García
 date: 2026-12-16
 logsource:
@@ -340,7 +343,7 @@ environment decides the real severity.
 ## References {#referencias}
 
 <ol class="refs">
-<li><a href="https://github.com/advisories/GHSA-m9g3-hhhh-g2q6">GHSA-m9g3-hhhh-g2q6 — Read-only Viewer can execute arbitrary Python in the services container</a>. GitHub Security Advisory (Agenta).</li>
+<li><a href="https://github.com/Agenta-AI/agenta/security/advisories/GHSA-m9g3-hhhh-g2q6">GHSA-m9g3-hhhh-g2q6 — Read-only Viewer can execute arbitrary Python in the services container</a>. GitHub Security Advisory (Agenta).</li>
 <li><a href="https://github.com/Agenta-AI/agenta">Agenta-AI/agenta</a>. Project repository. Fixed in release 0.133.2.</li>
 <li><a href="https://github.com/zopefoundation/RestrictedPython">RestrictedPython</a>. The sandboxed runner Agenta shipped as default between the June fix and the July revert.</li>
 <li><a href="https://www.daytona.io/">Daytona</a>. The out-of-container runner option (<code>AGENTA_SERVICES_CODE_SANDBOX_RUNNER=daytona</code>).</li>
